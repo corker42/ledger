@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "台账",
+    "slug": "taizhang",
+    "version": "1.8.0",
+    "scheme": "taizhang",
+    "orientation": "portrait",
+    "icon": "./assets/holiday-icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.taizhang.ledger",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "用于解锁你的账本数据",
+        "NSCameraUsageDescription": "用于给账单拍照留底",
+        "NSPhotoLibraryUsageDescription": "用于给账单添加相册里的照片"
+      }
+    },
+    "android": {
+      "versionCode": 8,
+      "adaptiveIcon": {
+        "backgroundColor": "#084438",
+        "foregroundImage": "./assets/holiday-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.taizhang.ledger"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "用于解锁你的账本数据"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "用于给账单添加相册里的照片",
+          "cameraPermission": "用于给账单拍照留底",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+import { addDaysStr, todayStr, yuanToCents } from './format';
+import { paymentDraft } from './capture';
+import type { CategoryNode } from '../db/types';
+
+const keyWords: [RegExp, string[]][] = [
+  [/奶茶|咖啡|星巴克|瑞幸|拿铁|茶饮/, ['饮料','饮品','咖啡']],
+  [/地铁|公交/,['公交地铁','地铁','公交']],
+  [/出租车|打车|滴滴/,['打车']],
+  [/早饭|早餐/,['早餐']], [/午饭|午餐/,['午餐']], [/外卖|饿了么/,['外卖']],
+  [/晚饭|晚餐|火锅|烧烤/,['晚餐']], [/电影|演出/,['电影演出','电影']],
+  [/超市|日用品/,['日用品','日用']], [/工资|薪资/,['工资']],
+];
+export function guessCategory(text: string, roots: CategoryNode[]) {
+  const flat: CategoryNode[] = [];
+  const visit = (tree: CategoryNode[]) => tree.forEach(c => {flat.push(c);visit(c.children ?? []);});
+  visit(roots);
+  const names = keyWords.find(([pattern])=>pattern.test(text))?.[1] ?? [];
+  const named = flat.find(c => names.includes(c.name));
+  return named ?? flat.filter(c => c.name.length >= 2 && text.includes(c.name))
+    .sort((a,b) => b.name.length - a.name.length)[0];
+}
+
+// A single amount is required. Do not promote order numbers, times or ambiguous receipts.
+export function draftFromText(input: string, today = todayStr()) {
+  const text = input.trim().slice(0,4096).replace(/[０-９]/g, c=>String.fromCharCode(c.charCodeAt(0)-65248))
+    .replace(/[．。](?=\d)/g,'.').replace(/([实支付金合价计])\s+(?=[付际额格计款])/g,'$1');
+  const receipt = paymentDraft(text);
+  const single = text.length <= 100 && !text.includes('\n') && !/订单|卡号|单号|凭证|发票|收款方|支付金额|实付/.test(text);
+  if (!single) return receipt;
+  const numbers = text.match(/\d+(?:\.\d+)?/g) ?? [];
+  if(numbers.length !== 1 || !/^\d{1,8}(?:\.\d{1,2})?$/.test(numbers[0])) return receipt;
+  if (/\d\s*(?:号|点|个|件|份|杯|斤|公斤|千克|人|位|张|天|岁|月|日|盒|次|瓶|折|公里|米|周|年|小时|分钟|:|：|%|％)/.test(text)) return receipt;
+  const desc = text.replace(numbers[0],'').replace(/前天|昨天|今天|消费|花了|花费|支出|收入|买了|支付|元钱|块钱|人民币|[¥￥元块，。]/g,'').trim();
+  if (!desc || !/[\u4e00-\u9fffA-Za-z]/.test(desc) || /电话|号$|点钟|[月日]$|个$|折$/.test(desc)) return receipt;
+  const relative = text.includes('昨天') ? -1 : text.includes('前天') ? -2 : 0;
+  return { amount: yuanToCents(numbers[0]) || null, merchant:desc,
+    when: relative ? { date: addDaysStr(today,relative), time:null } : null };
+}

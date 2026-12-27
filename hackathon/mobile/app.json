@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "台账·问账",
+    "slug": "taizhang-hackathon",
+    "version": "1.9.1",
+    "scheme": "taizhanghack",
+    "orientation": "portrait",
+    "icon": "./assets/holiday-icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.taizhang.hackathon",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "用于解锁你的账本数据",
+        "NSCameraUsageDescription": "用于给账单拍照留底",
+        "NSPhotoLibraryUsageDescription": "用于给账单添加相册里的照片"
+      }
+    },
+    "android": {
+      "versionCode": 10,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "adaptiveIcon": {
+        "backgroundColor": "#084438",
+        "foregroundImage": "./assets/holiday-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.taizhang.hackathon"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "用于解锁你的账本数据"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "用于给账单添加相册里的照片",
+          "cameraPermission": "用于给账单拍照留底",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}
