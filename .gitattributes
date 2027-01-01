@@ -5,3 +5,4 @@
 *.so binary
 *.ttf binary
 *.wav binary
+docs/try.html binary linguist-generated=true

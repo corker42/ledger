@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="台账·另一天，给 Android 的本地记账应用。记一笔、看预算、听账单，把喜欢的周六做成一张票。用合成账单在线试记，或下载安卓试用版。">
+  <meta name="theme-color" content="#062521">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta property="og:title" content="台账 · 另一天">
+  <meta property="og:description" content="有些周六，值得再过一次。用一张会算账的票根，想一想下次怎么过。">
+  <meta property="og:image" content="https://corker42.github.io/ledger/art/cover.png">
+  <title>台账 · 另一天 — 本地记账与行程回顾</title>
+  <link rel="icon" href="art/bell.webp">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#downloads">跳到下载</a>
+<header class="night">
+  <nav class="wrap" aria-label="主导航">
+    <a class="mark" href="./"><img alt="" src="art/bell.webp" width="42" height="42">台账 <span>· 另一天</span></a>
+    <a href="#inside">玩法</a><a href="#downloads">下载</a><a href="#credits">致谢</a>
+    <a class="source" href="https://github.com/corker42/ledger">GitHub ↗</a>
+  </nav>
+  <div class="hero wrap">
+    <div class="pitch">
+      <p class="eyebrow">DAYPRINT <i></i> Android 本地记账</p>
+      <h1>有些周六，<br><em>值得再过一次。</em></h1>
+      <p class="intro">把一天的账单连成一张票。老电影照看，火锅照吃。散场后换乘地铁，能少花多少钱？</p>
+      <div class="actions">
+        <a class="primary" href="try.html">在线试记 <span aria-hidden="true">↗</span></a>
+        <a class="secondary" href="#downloads">下载安卓版 <span aria-hidden="true">↓</span></a>
+      </div>
+      <p class="tip">网页用虚构账单，刷新即重置。手机记账无需注册。</p>
+    </div>
+    <div class="scene">
+      <section class="ticket" aria-label="切换回程方式，试算这一天的花费">
+        <div class="stub"><b>另一天</b><small>周六 &nbsp; / &nbsp; 12.26</small></div>
+        <p class="route">老城重映场</p>
+        <ol>
+          <li><time>16:15</time>地铁去老城<b>4.00</b></li>
+          <li><time>17:00</time>老影院的重映场<b>38.00</b></li>
+          <li><time>19:30</time>四人小火锅<small>AA 后</small><b>42.00</b></li>
+          <li><time>21:05</time>桂花拿铁<small>退款后</small><b>13.00</b></li>
+        </ol>
+        <fieldset>
+          <legend>22:20　选一种方式回家</legend>
+          <input type="radio" name="ride" id="taxi" checked>
+          <label for="taxi">打车 ¥32.50</label>
+          <input type="radio" name="ride" id="metro">
+          <label for="metro">地铁 ¥4.00</label>
+          <div class="sum" aria-live="polite">
+            <div class="cab">这天我出了<strong>¥129.50</strong></div>
+            <div class="rail">少花 ¥28.50<strong>¥101.00</strong></div>
+          </div>
+        </fieldset>
+        <div class="serial">DAYPRINT &nbsp; / &nbsp; 示例票根 <i></i></div>
+      </section>
+      <img class="pet" src="art/bell.webp" width="512" height="512" alt="抱着星星的驯鹿小铃">
+    </div>
+  </div>
+</header>
+<main>
+  <section id="inside" class="wrap section">
+    <p class="eyebrow">01 <i></i> 打开账本</p>
+    <h2>你想再过哪一天？</h2>
+    <p class="lead">先藏起价格，从两个周末里选一个。揭晓后，也可以把周日的纸雕展和周六的晚餐拼在一起，印一张「下次票」。原账单留在原处。</p>
+    <div class="gallery">
+      <figure>
+        <img src="art/weekend.png" alt="黄油小铺主题的两天盲选，A 是电影和小火锅，B 是花市和纸雕展" loading="lazy">
+        <figcaption><h3>先看行程，再看价格</h3>选「另一天 → 两天盲选」。两天都喜欢，就试试「剪出第三天」。</figcaption>
+      </figure>
+      <figure>
+        <img src="art/journey.png" alt="月光邮局主题的这一趟，原支出 260.50 元，已收回 131 元" loading="lazy">
+        <figcaption><h3>垫了 168 元，我出了多少？</h3>火锅钱收回三份 AA，自己花了 42 元。点开这笔，还能翻到原单。</figcaption>
+      </figure>
+      <figure>
+        <img src="art/budget.png" alt="薄荷街机主题的预算页，用光柱对比餐饮、交通、购物、娱乐和咖啡" loading="lazy">
+        <figcaption><h3>这个月还能看几场电影？</h3>点「娱乐」看剩余额度。用到八成，光柱变暖。隐藏金额，进度也会收起来。</figcaption>
+      </figure>
+    </div>
+    <p class="caption">网页体验画面使用合成账单。<a href="try.html">去试试 11 款主题 ↗</a></p>
+  </section>
+  <section class="green">
+    <div class="wrap section pair">
+      <div><p class="eyebrow">02 <i></i> 手机里的声音</p><h2>「这个月，<br>餐饮花了多少？」</h2></div>
+      <div class="answer">
+        <p>在安卓端的「问账」里提问，再点小喇叭。苏晴、林溪和陆川都能读出金额摘要。可以在「我的 → 离线朗读」里试听。</p>
+        <p>朗读在手机上完成，跳过商户、地点和备注。切到后台、锁屏或隐藏金额，朗读就会停下。网页版保持静音。</p>
+        <a href="#credits">认识声音背后的项目 ↓</a>
+      </div>
+    </div>
+  </section>
+  <section id="downloads" class="wrap section">
+    <p class="eyebrow">03 <i></i> DOWNLOAD</p>
+    <h2>带一本回去</h2>
+    <p class="lead">第一次体验，选 2.5.0 通用版。适用于 Android 7.0 及以上的 ARM64 手机或 x86_64 模拟器。电脑上可以直接<a href="try.html">在线试记</a>。</p>
+    <p class="warning"><strong>仅供体验</strong>　APK 沿用 Expo 通用调试签名。请从本仓库下载，核对 SHA-256 后用虚构记录试用，避免录入敏感账单。</p>
+    <article class="release">
+      <div><h3>v2.5.0 <span>推荐</span></h3><p>11 款主题各有动效，修复金额切换重影。</p></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.5.0/taizhang-2.5.0-universal.apk">通用 APK ↓</a><a href="https://github.com/corker42/ledger/releases/download/v2.5.0/taizhang-2.5.0-offline.html">离线网页 ↓</a></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.5.0/SHA256SUMS.txt">SHA-256</a><a href="https://github.com/corker42/ledger/releases/tag/v2.5.0">版本说明 ↗</a></div>
+    </article>
+    <article class="release">
+      <div><h3>v2.4.0</h3><p>预算和存钱罐加入光柱，进度一眼可见。</p></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.4.0/taizhang-2.4.0-universal.apk">通用 APK ↓</a><a href="https://github.com/corker42/ledger/releases/download/v2.4.0/taizhang-2.4.0-offline.html">离线网页 ↓</a></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.4.0/SHA256SUMS.txt">SHA-256</a><a href="https://github.com/corker42/ledger/releases/tag/v2.4.0">版本说明 ↗</a></div>
+    </article>
+    <article class="release">
+      <div><h3>v2.3.0</h3><p>主题、宠物和中英文离线朗读合在一起。</p></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.3.0/taizhang-2.3.0-universal.apk">通用 APK ↓</a><a href="https://github.com/corker42/ledger/releases/download/v2.3.0/taizhang-2.3.0-arm64.apk">ARM64 APK ↓</a></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.3.0/SHA256SUMS.txt">SHA-256</a><a href="https://github.com/corker42/ledger/releases/tag/v2.3.0">版本说明 ↗</a></div>
+    </article>
+    <details><summary>已经装过，怎么更新？</summary>
+      <p>在「我的 → 导入 / 导出 / 备份」里导出备份，再打开更高版本的安装包选择更新。遇到签名冲突先核对来源，别急着卸载。2.0 问账版使用不同包名，数据不会自动迁入。</p>
+    </details>
+    <details><summary>哪些功能可能联网？</summary>
+      <p>日常记账、预算和点按朗读都能离线使用。选配的模型服务会收到问题、月份和视图，地图服务会收到确认发送的地点。查汇率、语音输入、地名解析和系统备份也可能联网。</p>
+    </details>
+  </section>
+  <section id="credits" class="wrap section pair">
+    <div><p class="eyebrow">04 <i></i> CREDITS</p><h2>谢谢这些作者</h2></div>
+    <div>
+      <h3>离线朗读</h3>
+      <p>感谢 Kevin Zhou 和贡献者的 <a href="https://github.com/kevinzhow/mili-tts">mili-tts</a>。台账使用其<a href="https://huggingface.co/kevinzhow/mili-tts/tree/v0.3.1/mili-tts-zh-en">中英文模型</a>和苏晴、林溪、陆川三种音色。陆川的适配文件来自<a href="https://kevinzhow.github.io/mili-tts/files.json">作者演示站</a>。</p>
+      <p>推理代码取自 <a href="https://github.com/kevinzhow/chibi_tts_flutter">chibi_tts_flutter</a>，源自 Sakasegawa 的 <a href="https://github.com/simulacra-inc/chibi-runtime">chibi-runtime</a>。模型和运行库沿用 Apache-2.0。英文发音词表涉及卡内基梅隆大学的 <a href="https://github.com/cmusphinx/cmudict">CMUdict</a>（BSD-2-Clause）。</p>
+      <h3>应用与网页</h3>
+      <p>感谢 Expo、React Native、React Navigation、SQLite、OpenUI、pako、React Native Web、Ionicons 和其他依赖的维护者。</p>
+      <p>台账自有代码采用 <a href="https://github.com/corker42/ledger/blob/main/LICENSE">MIT</a>。第三方代码、模型、字体和资源各自保留原有许可。<a href="https://github.com/corker42/ledger/blob/main/THIRD_PARTY_NOTICES.txt">查看第三方署名和许可 ↗</a></p>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><b>台账 · 另一天</b><a href="https://github.com/corker42/ledger">查看源码</a><a href="https://github.com/corker42/ledger/issues">反馈问题</a><a href="#">回到顶部 ↑</a></div></footer>
+</body>
+</html>
