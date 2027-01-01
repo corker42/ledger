@@ -205,3 +205,45 @@ function checkMotionPreference() {
   assert.equal(events.size,0);
 }
 checkMotionPreference();
+
+
+// A nested transparent Text can still leave a second image of the amount on Android.
+// The actual render tree must contain exactly one price, also during a rapid edit.
+function checkSingleAmount() {
+  const src = readFileSync(require.resolve('../src/components/MotionAmount.tsx'), 'utf8');
+  const js = ts.transpileModule(src, {fileName:'MotionAmount.tsx', compilerOptions: {
+    target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.CommonJS, jsx:ts.JsxEmit.React,
+  }}).outputText;
+  const app = {themeId:'ocean', hideAmount:false};
+  const from = {current:'68.50'};
+  const React = {
+    createElement:(type,props,...children)=>({type,props,children}),
+    useRef:()=>from, useState:initial=>[initial(),()=>{}], useLayoutEffect:effect=>effect(),
+  };
+  let starts = 0;
+  const modules = {
+    react:{__esModule:true,default:React,...React},
+    'react-native':{
+      Animated:{View:'view',Value:class {setValue(){} interpolate(){}},
+        timing:()=>({start(){starts++},stop(){}})},
+      Text:'text', Platform:{OS:'android'}, StyleSheet:{flatten:s=>s},
+    },
+    '../hooks/useMotion':{useMotion:()=>true},
+    '../store/AppContext':{useApp:()=>app},
+    '../theme/motion':{themeMotion},
+    '../utils/numberMotion':mod,
+  };
+  const component = {};
+  new Function('require','exports',js)(key=>modules[key],component);
+  const content = node => typeof node==='string' ? node : node?.children?.map(content).join('') ?? '';
+  const render = value => content(component.MotionAmount({prefix:'¥ ', value, style:{fontSize:41}}));
+  assert.equal(render('76.50'),'¥ 76.50');
+  assert.equal(render('76.51'),'¥ 76.51');
+  assert.equal(starts,2);
+  app.hideAmount=true;
+  assert.equal(render('****'),'¥ ****');
+  app.hideAmount=false;
+  assert.equal(render('76.51'),'¥ 76.51');
+  assert.equal(starts,2);
+}
+checkSingleAmount();
