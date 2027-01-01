@@ -154,7 +154,11 @@ export async function remainingToSpend(
   ledgerId?: number | null,
 ): Promise<{ available: number; spent: number; remaining: number; dailyAllowance: number } | null> {
   const views = await listBudgetViews(month, ledgerId);
-  const total = views.find((v) => v.category_id == null);
+  return budgetSummary(month, views.find((v) => v.category_id == null));
+}
+
+/** Reuse the page's existing snapshot so the meter and daily limit always agree. */
+export function budgetSummary(month: string, total?: BudgetView) {
   if (!total) return null;
   const remaining = total.available - total.spent;
   const today = new Date();

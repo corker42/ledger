@@ -60,3 +60,23 @@ function motionWithSample(sample) {
 for (const sample of [0,0.3,0.99999]) assert.equal(motionWithSample(sample),1.08*(1250+sample*415));
 for (const sample of [-1,1,15736692437321232000,NaN,Infinity]) motionWithSample(sample);
 console.log('Companion timings OK for ordinary and out-of-range values.');
+
+const lights = {};
+const lightSource = readFileSync(require.resolve('../src/utils/lightLevel.ts'), 'utf8');
+new Function('exports', ts.transpileModule(lightSource, {
+  compilerOptions: {target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},
+}).outputText)(lights);
+for (const [spent, percent, tone] of [
+  [0,'0%','normal'], [1,'<1%','normal'], [8000,'80%','near'],
+  [9999,'99%','near'], [10000,'100%','full'], [10001,'>100%','over'], [12200,'122%','over'],
+]) {
+  const value = lights.budgetLevel(spent,10000,false);
+  assert.equal(value.percent, percent);
+  assert.equal(value.tone, tone);
+  assert.equal(lights.lightLevel(value.ratio), Math.min(1,spent/10000));
+  assert.deepEqual(lights.budgetLevel(spent,10000,true),{ratio:null,percent:'••••',tone:'neutral'});
+}
+assert.deepEqual(lights.budgetLevel(1,0,false),{ratio:1,percent:'—',tone:'over'});
+assert.deepEqual(lights.budgetLevel(0,0,false),{ratio:0,percent:'—',tone:'full'});
+for(const bad of [NaN,Infinity,-2,null]) assert.equal(lights.lightLevel(bad),0);
+console.log('Budget and savings lights OK for thresholds, overrun, privacy and invalid input.');

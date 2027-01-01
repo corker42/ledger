@@ -1,24 +1,22 @@
-import {currencyLabel} from '../i18n';
-import { t } from '../i18n';
 // 存钱罐：目标储蓄 + 四种存钱模式（随手存 / 定期存 / 随机切分 / 递减阶梯）
+import { currencyLabel, t } from '../i18n';
 import { celebrateGoal } from '../components/pet/behavior';
-import React, { useState } from 'react';
+import { LightTube } from '../components/LightTube';
+import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useApp, usePalette } from '../store/AppContext';
+import { useMotion } from '../hooks/useMotion';
 import { useQuery } from '../hooks/useQuery';
 import { radius, spacing, typography } from '../theme/tokens';
 import {
   Button,
   Card,
-  Chip,
   EmptyState,
   Icon,
-  IconCircle,
   Input,
   Money,
-  ProgressBar,
   Segmented,
   Sheet,
 } from '../components/ui';
@@ -36,6 +34,7 @@ import {
 } from '../repo/goals';
 import { CATEGORY_COLORS } from '../db/seed';
 import { cnDate, formatMoney, todayStr, yuanToCents } from '../utils/format';
+import { lightPercent } from '../utils/lightLevel';
 import type { RootStackParamList } from '../navigation/types';
 import type { GoalMode, GoalView } from '../db/types';
 
@@ -59,10 +58,79 @@ const goalModes = (): { value: GoalMode; label: string; desc: string }[] => [
 
 const GOAL_ICONS = ['flag', 'home', 'car-sport', 'airplane', 'school', 'heart', 'diamond', 'gift'];
 
+// 删除存入记录后，历史状态可能仍为 done。光柱、达成提示与剩余金额都以当前合计为准。
+function reached(goal: GoalView) {
+  return goal.target_amount > 0 && goal.saved >= goal.target_amount;
+}
+
+function GoalProgress({ goal, motion, delay = 0, expanded = false }: {
+  goal: GoalView;
+  motion: boolean;
+  delay?: number;
+  expanded?: boolean;
+}) {
+  const p = usePalette();
+  const { hideAmount } = useApp();
+  const ratio = goal.target_amount > 0 ? goal.saved / goal.target_amount : 0;
+  const savedLabel = t('已存', 'Saved');
+  const mode = goalModes().find(m => m.value === goal.mode)?.label;
+  const history = [
+    mode,
+    hideAmount ? null : t(`已存 ${goal.count} 次`, goal.count === 1 ? '1 deposit' : `${goal.count} deposits`),
+    goal.last_date && t('最近 ', 'Last ') + cnDate(goal.last_date),
+    goal.deadline && t('截止 ', 'Due ') + cnDate(goal.deadline),
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+      <LightTube
+        ratio={hideAmount ? null : ratio}
+        color={goal.color}
+        icon={goal.icon}
+        width={expanded ? 76 : 62}
+        height={expanded ? 136 : 110}
+        motion={motion}
+        delay={delay}
+      />
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm }}>
+          <Text style={{ ...(expanded ? typography.bodyStrong : typography.heading), flexGrow: 1, flexShrink: 1, color: p.text }}>
+            {expanded ? savedLabel : displayGoalName(goal)}
+          </Text>
+          {!hideAmount && (
+            <Text style={{ ...typography.caption, color: p.textSecondary, fontVariant: ['tabular-nums'] }}>
+              {lightPercent(goal.saved, goal.target_amount)}
+            </Text>
+          )}
+        </View>
+        <View style={{ flexDirection: expanded ? 'column' : 'row', flexWrap: 'wrap', alignItems: expanded ? 'flex-start' : 'baseline', columnGap: 5, rowGap: 2 }}>
+          {!expanded && <Text style={{ ...typography.caption, color: p.textSecondary }}>{savedLabel}</Text>}
+          <Money cents={goal.saved} type="plain" size={expanded ? 25 : 17} style={{ flexShrink: 1 }} symbol />
+          <Text style={{ ...typography.caption, flexShrink: 1, color: p.textSecondary, fontVariant: ['tabular-nums'] }}>
+            {expanded ? t('目标 ', 'Goal ') : '/ '}{hideAmount ? '****' : formatMoney(goal.target_amount, { symbol: true })}
+          </Text>
+        </View>
+        {!hideAmount && (reached(goal) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <Icon name="checkmark-circle" size={16} color={p.success} />
+            <Text style={{ ...typography.caption, color: p.text }}>{t('已达成', 'Goal reached')}</Text>
+          </View>
+        ) : (
+          <Text style={{ ...typography.caption, color: p.textSecondary, fontVariant: ['tabular-nums'] }}>
+            {t('还差 ', 'Left ')}{formatMoney(goal.target_amount - goal.saved, { symbol: true })}
+          </Text>
+        ))}
+        <Text style={{ ...typography.micro, color: p.textSecondary }}>{history}</Text>
+      </View>
+    </View>
+  );
+}
+
 export default function GoalsScreen() {
   const p = usePalette();
   const nav = useNavigation<Nav>();
-  const { refresh } = useApp();
+  const { refresh, hideAmount } = useApp();
+  const motion = useMotion();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -133,12 +201,14 @@ export default function GoalsScreen() {
     refresh();
     // 刷新详情
     const updated = (await listGoalViews()).find((g) => g.id === detail.id) ?? null;
-    if (detail.status === 'active' && updated?.status === 'done') celebrateGoal();
+    if (!hideAmount && detail.status !== 'archived' && !reached(detail) && updated && reached(updated)) celebrateGoal();
     setDetail(updated);
   };
 
-  /** 按计划给出「本期建议金额」 */
-  const suggestAmount = (g: GoalView): number | null => {
+  // 输入备注或切换动效时，随机切分的本期金额保持不变。
+  const suggested = useMemo(() => {
+    const g = detail;
+    if (!g || hideAmount || reached(g)) return null;
     const params = parsePlanParams(g);
     if (g.mode === 'decreasing' && params.startAmount != null && params.step != null) {
       const amounts = decreasingAmounts(params.startAmount, params.step, params.count ?? 52);
@@ -150,7 +220,7 @@ export default function GoalsScreen() {
       return randomSplit(remaining, left)[0] ?? null;
     }
     return null;
-  };
+  }, [detail, hideAmount]);
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
@@ -182,48 +252,11 @@ export default function GoalsScreen() {
             onAction={openCreate}
           />
         ) : (
-          goals.map((g) => {
-            const ratio = g.target_amount > 0 ? g.saved / g.target_amount : 0;
-            const modeLabel = goalModes().find((m) => m.value === g.mode)?.label ?? '';
-            return (
-              <Card key={g.id} onPress={() => setDetail(g)}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <IconCircle name={g.icon} color={g.color} size={44} />
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={{ ...typography.bodyStrong, color: p.text }}>{displayGoalName(g)}</Text>
-                      <View
-                        style={{
-                          paddingHorizontal: 6,
-                          paddingVertical: 1,
-                          borderRadius: 4,
-                          backgroundColor: p.cardAlt,
-                        }}
-                      >
-                        <Text style={{ ...typography.micro, color: p.textTertiary }}>
-                          {modeLabel}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 2 }}>
-                      {t('已存','Saved')} {formatMoney(g.saved)} / {formatMoney(g.target_amount)}
-                      {g.deadline ? t(' · 截止 ',' · Due ')+cnDate(g.deadline) : ''}
-                    </Text>
-                  </View>
-                  <Text style={{ ...typography.bodyStrong, color: g.color }}>
-                    {(ratio * 100).toFixed(0)}%
-                  </Text>
-                </View>
-                <View style={{ marginTop: spacing.md }}>
-                  <ProgressBar value={ratio} color={g.color} />
-                </View>
-                <Text style={{ ...typography.micro, color: p.textTertiary, marginTop: 8 }}>
-                  {t('已存 '+g.count+' 次',g.count+' deposits')}{g.last_date ? t(' · 最近 ',' · Latest ')+cnDate(g.last_date) : ''}
-                  {g.status === 'done' ? t(' · 已达成',' · Reached') : ''}
-                </Text>
-              </Card>
-            );
-          })
+          goals.map((goal, index) => (
+            <Card key={goal.id} onPress={() => setDetail(goal)}>
+              <GoalProgress goal={goal} motion={motion} delay={Math.min(index, 4) * 50} />
+            </Card>
+          ))
         )}
 
         {goals.length > 0 ? (
@@ -373,32 +406,16 @@ export default function GoalsScreen() {
       >
         {detail ? (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 12 }}>
-            <View style={{ alignItems: 'center', gap: 6 }}>
-              <Money cents={detail.saved} type="plain" size={30} style={{ fontWeight: '700' }} symbol />
-              <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                {t('目标 ','Goal ')}{formatMoney(detail.target_amount)}{t(' · 还差 ',' · Left ')}
-                {formatMoney(Math.max(0, detail.target_amount - detail.saved))}
-              </Text>
-              <View style={{ width: '100%', marginTop: 6 }}>
-                <ProgressBar
-                  value={detail.target_amount > 0 ? detail.saved / detail.target_amount : 0}
-                  color={detail.color}
-                />
-              </View>
-            </View>
+            <GoalProgress goal={detail} motion={motion} expanded />
 
-            {(() => {
-              const s = suggestAmount(detail);
-              if (s == null || s <= 0) return null;
-              return (
-                <Button
-                  title={currencyLabel('按计划存入本期 '+formatMoney(s)+' 元','Deposit ¥'+formatMoney(s)+' as planned')}
-                  variant="soft"
-                  icon="sparkles-outline"
-                  onPress={() => deposit(s)}
-                />
-              );
-            })()}
+            {suggested != null && suggested > 0 && (
+              <Button
+                title={currencyLabel('按计划存入本期 '+formatMoney(suggested)+' 元','Deposit ¥'+formatMoney(suggested)+' as planned')}
+                variant="soft"
+                icon="sparkles-outline"
+                onPress={() => deposit(suggested)}
+              />
+            )}
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>

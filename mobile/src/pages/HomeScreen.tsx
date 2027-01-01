@@ -1,4 +1,5 @@
-import {currencySign} from '../i18n';
+import { BudgetSummary } from '../components/BudgetLights';
+import { useMotion } from '../hooks/useMotion';
 import { t as tr, label as displayLabel, isEnglish } from '../i18n';
 // 概览：本月收支、预算进度、待确认提醒、分类排行、最近流水
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -15,7 +16,6 @@ import {
   Icon,
   IconCircle,
   Money,
-  ProgressBar,
   SectionHeader,
   Sheet,
 } from '../components/ui';
@@ -107,7 +107,7 @@ function LedgerOverview() {
 
   const overview = recentQ.data?.range === range ? recentQ.data : undefined;
   const summary = overview?.summary;
-  const budget = budgetQ.data;
+  const budget = budgetQ.error ? undefined : budgetQ.data;
   const cats = useMemo(() => colorize(catQ.data ?? []), [catQ.data]);
   const openCategory = (key: string) => {
     const item = cats.find(c => String(c.category_id ?? 'none') === key);
@@ -123,7 +123,7 @@ function LedgerOverview() {
     [nav],
   );
 
-  const budgetRatio = budget ? (budget.available > 0 ? budget.spent / budget.available : 0) : 0;
+  const motion = useMotion();
   const overBudget = budget ? budget.remaining < 0 : false;
 
   // 冷启动或切换账本期间不能把尚未读到的数据当成零元。
@@ -153,7 +153,7 @@ function LedgerOverview() {
         }}>
         <WorldHeader expense={summary.expense} income={summary.income} net={summary.net}
           suspended={addVisible || practice || showLedgerPicker || headerOffscreen || rowPanel || ordering}
-          budgetMet={month < currentMonthStr() && !!budget && budget.spent > 0 && !overBudget}
+          budgetMet={!hideAmount && month < currentMonthStr() && !!budget && budget.spent > 0 && !overBudget}
           onLedger={()=>setShowLedgerPicker(true)} onAdd={()=>openAdd()} saved={saved}/>
         <View style={{marginHorizontal:18,marginBottom:14,backgroundColor:p.primarySoft,borderRadius:18,flexDirection:'row',alignItems:'center',paddingHorizontal:12,gap:8}}>
           <Pressable accessibilityRole="button" onPress={()=>nav.navigate('Tabs',{screen:'Explore',params:{target:recent.length?'change':'demo',nonce:Date.now()}})}
@@ -236,47 +236,20 @@ function LedgerOverview() {
           </Card>
         </View>,
         budget: <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
-          <Card onPress={() => nav.navigate('Budget')} style={{ padding: spacing.lg }}>
-            {budget ? (
+          <Card onPress={budgetQ.error ? budgetQ.reload : () => nav.navigate('Budget')} style={{ padding: spacing.lg }}>
+            {budgetQ.error ? (
+              <Text style={{ ...typography.body, color: p.textSecondary }}>
+                {tr('预算读取失败，点此重试', 'Could not load budget. Tap to retry.')}
+              </Text>
+            ) : budget === undefined ? (
+              <ActivityIndicator color={p.primary} accessibilityLabel={tr('正在读取预算', 'Loading budget')}/>
+            ) : budget ? (
               <>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <Text style={{ ...typography.caption, color: p.textSecondary }}>
-                    {overBudget ? tr("本月预算已超支", "Over budget") : tr("本月剩余可花", "Left this month")}
-                  </Text>
-                  <Text style={{ ...typography.micro, color: p.textTertiary }}>
-                    {tr("日均可用", "Per day")} {hideAmount ? '****' : `${currencySign()}${(budget.dailyAllowance / 100).toFixed(0)}`}
-                  </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md }}>
+                  <Text style={{ ...typography.bodyStrong, color: p.text }}>{tr('月度预算', 'Monthly budget')}</Text>
+                  <Icon name="chevron-forward" size={16} color={p.textSecondary}/>
                 </View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'baseline',
-                    gap: 8,
-                    marginTop: 6,
-                    marginBottom: 10,
-                  }}
-                >
-                  <Money
-                    cents={Math.abs(budget.remaining)}
-                    type="plain"
-                    size={26}
-                    style={{ color: overBudget ? p.danger : p.text, fontWeight: '700' }}
-                    symbol
-                  />
-                  <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                    {tr("/ 预算", "/ Budget")} {hideAmount ? '****' : `${currencySign()}${(budget.available / 100).toFixed(0)}`}
-                  </Text>
-                </View>
-                <ProgressBar
-                  value={budgetRatio}
-                  color={overBudget ? p.danger : budgetRatio > 0.8 ? p.warning : p.primary}
-                />
+                <BudgetSummary {...budget} hidden={hideAmount} motion={motion}/>
               </>
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

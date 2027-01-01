@@ -1,3 +1,5 @@
+import { BudgetLights, BudgetSummary } from '../components/BudgetLights';
+import { useMotion } from '../hooks/useMotion';
 import {currencyLabel} from '../i18n';
 import { t as tr, label as displayLabel } from '../i18n';
 import { CategoryPathPicker } from '../components/CategoryPathPicker';
@@ -5,11 +7,11 @@ import { CategoryPathPicker } from '../components/CategoryPathPicker';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useApp, usePalette } from '../store/AppContext';
 import { useQuery } from '../hooks/useQuery';
-import { radius, spacing, typography } from '../theme/tokens';
+import { spacing, typography } from '../theme/tokens';
 import {
   Button,
   Card,
@@ -18,7 +20,6 @@ import {
   Icon,
   IconCircle,
   Input,
-  Money,
   ProgressBar,
   SectionHeader,
   Sheet,
@@ -29,7 +30,7 @@ import {
   copyFromPrevMonth,
   deleteBudget,
   listBudgetViews,
-  remainingToSpend,
+  budgetSummary,
   setBudget,
 } from '../repo/budgets';
 import { cnMonth, currentMonthStr, shiftMonth, yuanToCents } from '../utils/format';
@@ -47,14 +48,16 @@ export default function BudgetScreen() {
     rollover: false,
   });
 
-  const viewsQ = useQuery(() => listBudgetViews(month, ledgerId), [month, ledgerId]);
-  const remainQ = useQuery(() => remainingToSpend(month, ledgerId), [month, ledgerId]);
+  const motion = useMotion();
+  const [listMode, setListMode] = useState(false);
+  const viewsQ = useQuery(async () => ({ month, ledgerId, rows: await listBudgetViews(month, ledgerId) }), [month, ledgerId]);
   const catQ = useQuery(() => listCategories('expense'), []);
 
-  const views = viewsQ.data ?? [];
+  const pending = viewsQ.data?.month !== month || viewsQ.data.ledgerId !== ledgerId;
+  const views = viewsQ.data?.rows ?? [];
   const total = views.find((v) => v.category_id == null);
   const catBudgets = views.filter((v) => v.category_id != null);
-  const remain = remainQ.data;
+  const remain = budgetSummary(month, total);
 
   const budgetTitle = (id: number | null) => {
     if (id == null) return tr("总预算", "Overall budget");
@@ -69,6 +72,11 @@ export default function BudgetScreen() {
   };
 
   const openEdit = (v?: BudgetView, adding = false) => {
+    if (hideAmount && v) {
+      Alert.alert(tr('金额已隐藏', 'Amounts hidden'),
+        tr('请先在首页显示金额，再修改已有预算。', 'Show amounts on Home before editing an existing budget.'));
+      return;
+    }
     setNewCategory(adding);
     setEditing({
       categoryId: v?.category_id ?? null,
@@ -116,7 +124,8 @@ export default function BudgetScreen() {
     Alert.alert(n > 0 ? tr(`已复制 ${n} 项预算`, `Budgets copied: ${n}`) : tr("上月没有可复制的预算，或本月已全部设置", "No new budgets to copy from last month."));
   };
 
-  const ratio = (v: BudgetView) => (v.available > 0 ? v.spent / v.available : 0);
+  const ratio = (v: BudgetView) => (!hideAmount && v.available > 0 ? v.spent / v.available : 0);
+  const findCategory = (id: number) => catBudgets.find(v => v.category_id === id);
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
@@ -141,7 +150,16 @@ export default function BudgetScreen() {
         onToday={() => setMonth(currentMonthStr())}
       />
 
+      {pending && !viewsQ.error && <ActivityIndicator color={p.primary} accessibilityLabel={tr('正在读取预算', 'Loading budget')}/>}
+      {viewsQ.error ? (
+        <Button title={tr("预算读取失败，点此重试", "Couldn't load budgets. Retry")} onPress={viewsQ.reload}/>
+      ) : null}
+      {/* Keep category keys mounted between months without exposing stale amounts. */}
       <ScrollView
+        pointerEvents={pending || viewsQ.error ? 'none' : 'auto'}
+        accessibilityElementsHidden={pending || !!viewsQ.error}
+        importantForAccessibility={pending || viewsQ.error ? 'no-hide-descendants' : 'auto'}
+        style={{ opacity: pending || viewsQ.error ? 0 : 1 }}
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40, gap: spacing.md }}
         showsVerticalScrollIndicator={false}
       >
@@ -157,34 +175,10 @@ export default function BudgetScreen() {
               </Text>
             </Pressable>
           </View>
-          {total ? (
+          {total && remain ? (
             <>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
-                <Money
-                  cents={total.spent}
-                  type="plain"
-                  size={30}
-                  style={{ fontWeight: '700' }}
-                  symbol
-                />
-                <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                  / {hideAmount?'••••':(total.available / 100).toFixed(2)}
-                </Text>
-              </View>
-              <View style={{ marginTop: 10 }}>
-                <ProgressBar
-                  value={ratio(total)}
-                  color={ratio(total) > 1 ? p.danger : ratio(total) > 0.8 ? p.warning : p.primary}
-                />
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
-                <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                  {(remain?.remaining ?? 0) >= 0 ? tr('剩余 ', 'Left ') : tr('剩余 超支 ', 'Over ')}
-                  {hideAmount?'••••':Math.abs((remain?.remaining ?? 0) / 100).toFixed(2)}
-                </Text>
-                <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                  {currencyLabel("日均可用 ¥", "Per day ¥")}{hideAmount?'••••':((remain?.dailyAllowance ?? 0) / 100).toFixed(2)}
-                </Text>
+              <View style={{ marginTop: spacing.md }}>
+                <BudgetSummary {...remain} hidden={hideAmount} motion={motion}/>
               </View>
               {total.rollover ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
@@ -220,6 +214,15 @@ export default function BudgetScreen() {
                 title={tr("还没有分类预算", "No category budgets")}
                 desc={tr("给「餐饮」「购物」这类高频分类单独设预算，超支会提前提醒", "Set limits for categories like food or shopping to see when you are nearing your budget.")}
               />
+            ) : !listMode ? (
+              <View style={{padding: spacing.md}}>
+                <BudgetLights items={catBudgets.map(v => ({
+                  id: v.category_id!, icon: v.category_icon ?? 'pricetag', title: budgetTitle(v.category_id),
+                  color: v.category_color ?? p.primary, spent: v.spent, available: v.available,
+                }))} hidden={hideAmount} motion={motion}
+                  onEdit={id => { const v = findCategory(id); if (v) openEdit(v); }}
+                  onDelete={id => { const v = findCategory(id); if (v) remove(v); }}/>
+              </View>
             ) : (
               catBudgets.map((v, i) => (
                 <View key={v.id}>
@@ -262,7 +265,7 @@ export default function BudgetScreen() {
                         color={
                           ratio(v) > 1
                             ? p.danger
-                            : ratio(v) > 0.8
+                            : ratio(v) >= 0.8
                               ? p.warning
                               : v.category_color ?? p.primary
                         }
@@ -274,9 +277,19 @@ export default function BudgetScreen() {
             )}
           </Card>
           {catBudgets.length > 0 ? (
-            <Text style={{ ...typography.micro, color: p.textTertiary, marginTop: 8 }}>
-              {tr("点按修改，长按删除", "Tap to edit. Hold to delete.")}
-            </Text>
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+              <Text style={{ ...typography.micro, color: p.textSecondary, flex: 1 }}>
+                {listMode ? tr("点按修改，长按删除", "Tap to edit. Hold to delete.")
+                  : tr("点光柱查看已用额度，长按删除预算", "Tap a light to see spending. Hold to delete a budget.")}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => setListMode(!listMode)}
+                style={{ minHeight: 44, alignItems: 'center', flexDirection: 'row', gap: 4 }}>
+                <Icon name={listMode ? 'bar-chart-outline' : 'list-outline'} color={p.primary} size={17}/>
+                <Text style={{ ...typography.caption, color: p.primary }}>
+                  {listMode ? tr('光柱', 'Lights') : tr('列表', 'List')}
+                </Text>
+              </Pressable>
+            </View>
           ) : null}
         </View>
       </ScrollView>

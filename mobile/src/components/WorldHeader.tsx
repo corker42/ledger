@@ -32,6 +32,19 @@ export function WorldHeader({expense,income,net,onLedger,onAdd,saved,suspended,b
     if (down) Animated.timing(press, { toValue: 1, duration: 85, useNativeDriver: true }).start();
     else Animated.spring(press, { toValue: 0, stiffness: 370, damping: 21, mass: 0.65, useNativeDriver: true }).start();
   };
+  const [glint] = useState(() => new Animated.Value(0));
+  const lastSaved = React.useRef(saved);
+  React.useEffect(() => {
+    const changed = lastSaved.current !== saved;
+    lastSaved.current = saved;
+    glint.setValue(0);
+    if (!motion || hideAmount || !changed) return;
+    const pass = Animated.timing(glint, {
+      toValue: 1, delay: 170, duration: 670, useNativeDriver: true, isInteraction: false,
+    });
+    pass.start();
+    return () => pass.stop();
+  }, [saved, motion, hideAmount, glint]);
   const [picker,setPicker]=useState(false);
   const [dates,setDates]=useState(false);
   const [year,setYear]=useState(Number(month.slice(0,4)));
@@ -98,7 +111,14 @@ export function WorldHeader({expense,income,net,onLedger,onAdd,saved,suspended,b
         onPressIn={() => push(true)} onPressOut={() => push(false)}
         style={({pressed})=>({opacity:pressed?0.84:1})}>
         <LinearGradient colors={custom?[p.primary,p.primary]:[w.start,w.end]} start={{x:0,y:0}} end={{x:1,y:1}}
-          style={{height:54,borderRadius:w.radius,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7}}>
+          style={{height:54,borderRadius:w.radius,overflow:'hidden',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7}}>
+          {motion && !hideAmount && <Animated.View pointerEvents="none" style={{
+            position:'absolute', left:0, width:120, height:88,
+            transform:[{ translateX:glint.interpolate({inputRange:[0,1],outputRange:[-140,width]}) },{rotate:'18deg'}],
+          }}>
+            <LinearGradient colors={[p.card+'00',p.card+'63',p.card+'00']} start={{x:0,y:0}} end={{x:1,y:0}}
+              style={{flex:1}}/>
+          </Animated.View>}
           {winter?<Icon name="sparkles" size={14} color={w.ink+'88'} style={{position:'absolute',left:22}}/>:null}
           <Icon name="add" size={22} color={custom?p.onPrimary:w.ink}/>
           <Text style={{color:custom?p.onPrimary:w.ink,fontWeight:'700',fontSize:17}}>{tr("记一笔", "Add entry")}</Text>
