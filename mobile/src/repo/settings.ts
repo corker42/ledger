@@ -1,8 +1,9 @@
 // 设置仓库（key-value）
 import type { Appearance } from '../theme/appearance';
-import { getDb } from '../db';
+import { getDb, getDeviceDb } from '../db';
 
 export type SettingKey =
+  | 'language'
   | 'home_order'
   | 'companion_badge'
   | `companion_badge:${number}`
@@ -21,6 +22,8 @@ export type SettingKey =
   | 'last_recurring_run'
   | 'onboarded';
 
+const deviceKeys=new Set(['biometric','language','hide_amount']);
+const dbFor=(key:string)=>deviceKeys.has(key)?getDeviceDb():getDb();
 const cache = new Map<string, string>();
 const lockListeners = new Set<() => void>();
 export function subscribeLock(listener:()=>void) {
@@ -38,6 +41,12 @@ function notifyLock() {
 export async function loadSettings(): Promise<Record<string, string>> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ key: string; value: string }>('SELECT key, value FROM settings');
+  const owner=await getDeviceDb();
+  if(owner!==db) {
+    const shared=await owner.getAllAsync<{key:string;value:string}>("SELECT key,value FROM settings WHERE key IN ('biometric','language','hide_amount')");
+    for(let i=rows.length-1;i>=0;i--)if(deviceKeys.has(rows[i].key))rows.splice(i,1);
+    rows.push(...shared);
+  }
   cache.clear();
   const out: Record<string, string> = {};
   for (const r of rows) {
@@ -54,7 +63,7 @@ export function getSettingSync(key: SettingKey, fallback = ''): string {
 
 export async function getSetting(key: SettingKey, fallback = ''): Promise<string> {
   if (cache.has(key)) return cache.get(key)!;
-  const db = await getDb();
+  const db = await dbFor(key);
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', [
     key,
   ]);
@@ -64,7 +73,7 @@ export async function getSetting(key: SettingKey, fallback = ''): Promise<string
 }
 
 export async function setSetting(key: SettingKey, value: string): Promise<void> {
-  const db = await getDb();
+  const db = await dbFor(key);
   await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', [key, value]);
   cache.set(key, value);
   if (key === 'biometric') notifyLock();

@@ -61,6 +61,8 @@ export interface Transaction {
   id: number;
   type: TxType;
   amount: number; // 分
+  credited?: number | null; // 充值到账额。amount 始终是实付分。
+  fx_json?: string | null; // 外币原额、实际采用的汇率及可选报价时间
   category_id: number | null;
   account_id: number | null;
   to_account_id: number | null;
@@ -204,6 +206,8 @@ export interface TagStat {
 
 /** 交易筛选条件 */
 export interface TxFilter {
+  onlyTopUps?: boolean;
+  excludeTopUps?: boolean;
   keyword?: string;
   type?: TxType | 'all';
   categoryId?: number | null;

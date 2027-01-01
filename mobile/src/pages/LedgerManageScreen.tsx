@@ -1,4 +1,6 @@
+import { t as tr, label as displayName } from '../i18n';
 // 账本管理：新建、编辑、设默认、合并、删除
+import {CurrencyBooks} from '../components/CurrencyBooks';
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -67,7 +69,7 @@ export default function LedgerManageScreen() {
 
   const save = async () => {
     if (!name.trim()) {
-      Alert.alert('请输入账本名称');
+      Alert.alert(tr('请输入账本名称', 'Enter a ledger name'));
       return;
     }
     if (editId == null) await createLedger({ name, icon, color });
@@ -79,19 +81,19 @@ export default function LedgerManageScreen() {
 
   const remove = (l: Ledger) => {
     if (ledgers.length <= 1) {
-      Alert.alert('至少保留一个账本');
+      Alert.alert(tr('至少保留一个账本', 'Keep at least one ledger'));
       return;
     }
     Alert.alert(
-      `删除「${l.name}」`,
-      `该账本下有 ${counts[l.id] ?? 0} 笔流水。模板、分期借还、订阅、购物清单和年度预算也会被删除，无法恢复。请先备份。`,
+      tr(`删除「${l.name}」`, 'Delete “' + displayName(l.name) + '”?'),
+      tr(`该账本下有 ${counts[l.id] ?? 0} 笔流水。模板、分期借还、订阅、购物清单和年度预算也会被删除，无法恢复。请先备份。`, 'This permanently deletes ' + (counts[l.id] ?? 0) + ' entries along with templates, payment plans, subscriptions, wish lists and annual budgets. Back up first.'),
       [
-        { text: '取消', style: 'cancel' },
+        { text: tr('取消', 'Cancel'), style: 'cancel' },
         {
-          text: '删除',
+          text: tr('删除', 'Delete'),
           style: 'destructive',
           onPress: async () => {
-            try { await deleteLedger(l.id); } catch { Alert.alert('未能删除账本','请检查账户与关联记录，账本未被删除。');return; }
+            try { await deleteLedger(l.id); } catch { Alert.alert(tr('未能删除账本', 'Could not delete ledger'),tr('请检查账户与关联记录，账本未被删除。', 'Check the accounts and linked entries. The ledger was kept.'));return; }
             await reloadLedgers();
             refresh();
           },
@@ -105,7 +107,7 @@ export default function LedgerManageScreen() {
     try { await mergeLedger(mergeFrom.id, mergeTo); }
     catch(e){
       const duplicate=String(e).includes('transactions.import_ref');
-      Alert.alert('未能合并，两个账本已保留',duplicate?'发现相同的平台交易单号，请先核对两本的导入记录。':'请核对关联的流水和账户后重试。');
+      Alert.alert(tr('未能合并，两个账本已保留', 'Merge failed. Both ledgers were kept.'),duplicate?tr('发现相同的平台交易单号，请先核对两本的导入记录。', 'Duplicate transaction IDs found. Check both ledgers’ imports.'):tr('请核对关联的流水和账户后重试。', 'Check linked entries and accounts, then try again.'));
       return;
     }
     setMergeOpen(false);
@@ -127,15 +129,16 @@ export default function LedgerManageScreen() {
         <Pressable onPress={() => nav.goBack()} hitSlop={10} style={{ padding: 6 }}>
           <Icon name="chevron-back" size={24} color={p.text} />
         </Pressable>
-        <Text style={{ ...typography.heading, color: p.text }}>账本管理</Text>
+        <Text style={{ ...typography.heading, color: p.text }}>{tr('账本管理', 'Ledgers')}</Text>
         <Pressable onPress={openCreate} hitSlop={10} style={{ padding: 6 }}>
           <Icon name="add" size={24} color={p.primary} />
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40, gap: spacing.md }}>
+        <CurrencyBooks/>
         <Text style={{ ...typography.caption, color: p.textTertiary }}>
-          账本用来把不同用途的流水分开，比如「日常」「装修」「旅行」。每笔流水只属于一个账本。
+          {tr('账本用来把不同用途的流水分开，比如「日常」「装修」「旅行」。每笔流水只属于一个账本。', 'Use separate ledgers for everyday expenses, projects or trips. Each entry belongs to one ledger.')}
         </Text>
 
         {ledgers.map((l) => (
@@ -143,8 +146,8 @@ export default function LedgerManageScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <IconCircle name={l.icon} color={l.color} size={44} />
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ ...typography.bodyStrong, color: p.text }}>{l.name}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ ...typography.bodyStrong, color: p.text }}>{displayName(l.name)}</Text>
                   {l.is_default ? (
                     <View
                       style={{
@@ -154,7 +157,7 @@ export default function LedgerManageScreen() {
                         backgroundColor: p.primarySoft,
                       }}
                     >
-                      <Text style={{ ...typography.micro, color: p.primary }}>默认</Text>
+                      <Text style={{ ...typography.micro, color: p.primary }}>{tr('默认', 'Default')}</Text>
                     </View>
                   ) : null}
                   {l.id === ledgerId ? (
@@ -166,19 +169,19 @@ export default function LedgerManageScreen() {
                         backgroundColor: p.incomeSoft,
                       }}
                     >
-                      <Text style={{ ...typography.micro, color: p.income }}>当前</Text>
+                      <Text style={{ ...typography.micro, color: p.income }}>{tr('当前', 'Current')}</Text>
                     </View>
                   ) : null}
                 </View>
                 <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 2 }}>
-                  {counts[l.id] ?? 0} 笔流水
+                  {counts[l.id] ?? 0} {tr('笔流水', counts[l.id] === 1 ? 'entry' : 'entries')}
                 </Text>
               </View>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.md }}>
               {l.id !== ledgerId ? (
                 <Chip
-                  label="设为当前"
+                  label={tr('设为当前', 'Switch to')}
                   icon="checkmark-circle-outline"
                   onPress={() => {
                     setLedgerId(l.id);
@@ -188,7 +191,7 @@ export default function LedgerManageScreen() {
               ) : null}
               {!l.is_default ? (
                 <Chip
-                  label="设为默认"
+                  label={tr('设为默认', 'Set default')}
                   icon="star-outline"
                   onPress={async () => {
                     await setDefaultLedger(l.id);
@@ -197,10 +200,10 @@ export default function LedgerManageScreen() {
                   }}
                 />
               ) : null}
-              <Chip label="编辑" icon="create-outline" onPress={() => openEdit(l)} />
+              <Chip label={tr('编辑', 'Edit')} icon="create-outline" onPress={() => openEdit(l)} />
               {ledgers.length > 1 ? (
                 <Chip
-                  label="合并到…"
+                  label={tr('合并到…', 'Merge into…')}
                   icon="git-merge-outline"
                   onPress={() => {
                     setMergeFrom(l);
@@ -210,27 +213,27 @@ export default function LedgerManageScreen() {
                 />
               ) : null}
               {ledgers.length > 1 ? (
-                <Chip label="删除" icon="trash-outline" onPress={() => remove(l)} />
+                <Chip label={tr('删除', 'Delete')} icon="trash-outline" onPress={() => remove(l)} />
               ) : null}
             </View>
           </Card>
         ))}
 
-        <Button title="新建账本" variant="soft" icon="add" onPress={openCreate} />
+        <Button title={tr('新建账本', 'New ledger')} variant="soft" icon="add" onPress={openCreate} />
       </ScrollView>
 
       <Sheet
         visible={editOpen}
         onClose={() => setEditOpen(false)}
-        title={editId == null ? '新建账本' : '编辑账本'}
+        title={editId == null ? tr('新建账本', 'New ledger') : tr('编辑账本', 'Edit ledger')}
       >
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 12 }}>
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>名称</Text>
-            <Input value={name} onChangeText={setName} placeholder="例如：装修账本" autoFocus />
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('名称', 'Name')}</Text>
+            <Input value={name} onChangeText={setName} placeholder={tr('例如：装修账本', 'e.g. Home project')} autoFocus />
           </View>
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>颜色</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('颜色', 'Color')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {CATEGORY_COLORS.map((c) => (
                 <Pressable
@@ -249,7 +252,7 @@ export default function LedgerManageScreen() {
             </View>
           </View>
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>图标</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('图标', 'Icon')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {LEDGER_ICONS.map((ic) => (
                 <Pressable
@@ -269,14 +272,14 @@ export default function LedgerManageScreen() {
               ))}
             </View>
           </View>
-          <Button title="保存" onPress={save} />
+          <Button title={tr('保存', 'Save')} onPress={save} />
         </View>
       </Sheet>
 
-      <Sheet visible={mergeOpen} onClose={() => setMergeOpen(false)} title="合并账本">
+      <Sheet visible={mergeOpen} onClose={() => setMergeOpen(false)} title={tr('合并账本', 'Merge ledgers')}>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: 12 }}>
           <Text style={{ ...typography.caption, color: p.textTertiary }}>
-            把「{mergeFrom?.name}」的 {counts[mergeFrom?.id ?? 0] ?? 0} 笔流水全部并入目标账本，然后删除原账本。
+            {tr('把「'+(mergeFrom?.name ?? '')+'」的 '+(counts[mergeFrom?.id ?? 0] ?? 0)+' 笔流水全部并入目标账本，然后删除原账本。', 'Move all '+(counts[mergeFrom?.id ?? 0] ?? 0)+' entries from “'+displayName(mergeFrom?.name ?? '')+'” to the selected ledger, then delete the original ledger.')}
           </Text>
           <View style={{ gap: 8 }}>
             {ledgers
@@ -295,12 +298,12 @@ export default function LedgerManageScreen() {
                   }}
                 >
                   <IconCircle name={l.icon} color={l.color} size={32} iconSize={16} />
-                  <Text style={{ ...typography.body, color: p.text, flex: 1 }}>{l.name}</Text>
+                  <Text style={{ ...typography.body, color: p.text, flex: 1 }}>{displayName(l.name)}</Text>
                   {mergeTo === l.id ? <Icon name="checkmark" size={18} color={p.primary} /> : null}
                 </Pressable>
               ))}
           </View>
-          <Button title="确认合并" disabled={mergeTo == null} onPress={doMerge} />
+          <Button title={tr('确认合并', 'Confirm merge')} disabled={mergeTo == null} onPress={doMerge} />
         </View>
       </Sheet>
     </View>

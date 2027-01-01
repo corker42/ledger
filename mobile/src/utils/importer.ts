@@ -19,6 +19,20 @@ export interface ImportParseResult {
   drafts: DraftTx[];
   skipped: number;
   errors: string[];
+  currencies?: string[];
+}
+
+// Only inspect money fields in spreadsheets. Merchant names and notes are not denominations.
+export function moneyUnits(input: string): string[] {
+  const s = input.toUpperCase().replace(/[０-９]/g, c=>String.fromCharCode(c.charCodeAt(0)-65248));
+  const units: string[] = [];
+  const other = /(?:^|[^A-Z])(?:HKD|CAD|AUD|NZD|SGD|JPY|TWD|KRW|INR|THB|CHF|MYR|IDR|VND)(?![A-Z])|日元|日圆|港币|港元|台币|韩元|澳元|澳币|加元|新加坡元|新币|[₩₹฿]|(?:HK|CA|AU|NT|SG)\$/.test(s);
+  if (other) units.push('other');
+  if (/[￥¥]|人民币|(?:^|[^A-Z])(?:CNY|RMB)(?![A-Z])|\d\s*[元块]|[(（]元[)）]/.test(s)) units.push('CNY');
+  if (/\$|美元|美金|(?:^|[^A-Z])USD(?![A-Z])/.test(s)) units.push('USD');
+  if (/€|欧元|(?:^|[^A-Z])EUR(?![A-Z])/.test(s)) units.push('EUR');
+  if (/£|英镑|(?:^|[^A-Z])GBP(?![A-Z])/.test(s)) units.push('GBP');
+  return units;
 }
 
 const HEADER_KEYS = {
@@ -84,7 +98,6 @@ export function parseDateTime(raw: string): { date: string; time: string | null 
   return null;
 }
 
-/** 解析金额：支持 "¥1,234.56"、"-12.5"、"12.5元" */
 /**
  * 把账单里的金额文本解析成整数「分」。
  * 返回 null 表示无法解析（调用方应跳过该行）。
@@ -95,13 +108,14 @@ export function parseDateTime(raw: string): { date: string; time: string | null 
  */
 export function parseAmountCents(raw: string | null | undefined): number | null {
   if (raw == null) return null;
-  const s = String(raw).replace(/[¥￥$,，元\s]/g, '').trim();
+  const s = String(raw).trim().replace(/^(?:USD|CNY|RMB|EUR|GBP|人民币|[¥￥$€£])\s*/i,'')
+    .replace(/\s*(?:美元|欧元|英镑|元|USD|CNY|RMB|EUR|GBP)$/i,'').replace(/[,，\s]/g,'');
   if (!s) return null;
   // 必须是 数字[.数字] 形式；拒绝 -5 / 1e5 / 1.234 / . / NaN 等
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
-  const n = Number(s);
-  if (!Number.isFinite(n)||!Number.isSafeInteger(Math.round(n*100))) return null;
-  return Math.round(n * 100);
+  const [whole, fraction = ''] = s.split('.');
+  const cents = Number(whole + fraction.padEnd(2,'0'));
+  return Number.isSafeInteger(cents) ? cents : null;
 }
 
 function detectSource(headers: string[]): 'wechat' | 'alipay' | 'generic' {
@@ -163,6 +177,12 @@ export function parseBillRows(rows: CsvRow[]): ImportParseResult {
   const platformHeaders = ['交易单号', '交易订单号', '交易号', '支付宝交易号', '微信支付交易单号', '微信支付订单号'];
   const iRef = headers.findIndex((h) => platformHeaders.includes(norm(h)));
   const iNote = pick(headers, '备注', 'note', 'remark');
+  const iCurrency = headers.findIndex(h => /^(?:本位币|币种|货币|currency|basecurrency)$/.test(norm(h)));
+  const units = new Set(source === 'generic' ? moneyUnits(headers[iAmount] ?? '') : ['CNY']);
+  if (source === 'generic') {
+    const unit = /^(?:金额|amount)[(（]([^()（）]+)[)）]$/i.exec(norm(headers[iAmount] ?? ''))?.[1];
+    if (unit && !units.size) units.add('other');
+  }
 
   if (iDate < 0 || iAmount < 0) {
     result.errors.push('表头缺少「日期/交易时间」或「金额」列');
@@ -184,7 +204,7 @@ export function parseBillRows(rows: CsvRow[]): ImportParseResult {
 
     if (iStatus >= 0) {
       const st = row[iStatus] ?? '';
-      if (SKIP_STATUS.some((k) => st.includes(k))) {
+      if (SKIP_STATUS.some((k) => st.includes(k)) || /^(?:待确认|pending)$/i.test(st.trim())) {
         result.skipped++;
         continue;
       }
@@ -195,7 +215,7 @@ export function parseBillRows(rows: CsvRow[]): ImportParseResult {
       const t = (row[iType] ?? '').trim();
       if (t.includes('收入') || t.toLowerCase() === 'income' || t === '收') type = 'income';
       else if (t.includes('支出') || t.toLowerCase() === 'expense' || t === '支' || (source==='wechat' && t==='商户消费')) type = 'expense';
-      else if (source !== 'generic' || t.includes('不计') || t.includes('转账')) {
+      else if (source !== 'generic' || t.includes('不计') || t.includes('转账') || /^(充值|储值|top[ -]?up|transfer)$/i.test(t)) {
         result.skipped++;
         continue;
       }
@@ -203,6 +223,12 @@ export function parseBillRows(rows: CsvRow[]): ImportParseResult {
       type = 'expense';
     }
 
+    const code = (row[iCurrency] ?? '').trim().toUpperCase();
+    if (code) {
+      const known = moneyUnits(code === '元' ? 'CNY' : code);
+      for (const unit of known.length ? known : ['other']) units.add(unit);
+    }
+    for (const unit of moneyUnits(rawAmount)) units.add(unit);
     const goods = iGoods >= 0 ? (row[iGoods] ?? '').trim() : '';
     const counter = iCounter >= 0 ? (row[iCounter] ?? '').trim() : '';
     const note = iNote >= 0 ? (row[iNote] ?? '').trim() : '';
@@ -221,6 +247,7 @@ export function parseBillRows(rows: CsvRow[]): ImportParseResult {
     });
   }
 
+  result.currencies = [...units];
   return result;
 }
 

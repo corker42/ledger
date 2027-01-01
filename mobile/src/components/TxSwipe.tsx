@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { illustration } from '../theme/illustrations';
 import { worldIndex } from '../theme/tokens';
@@ -130,9 +131,9 @@ export function TxSwipe({ tx, onPress, children, background }: Props) {
       {tray && (
         <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: TRAY_WIDTH, flexDirection: 'row', gap: 5, paddingVertical: 4, paddingHorizontal: 4 }}>
           {([
-            ['amount', '修改金额', 'coins', p.primarySoft, p.primary],
-            ['edit', '编辑', 'list', p.cardAlt, p.text],
-            ['more', '更多', 'wallet', p.cardAlt, p.textSecondary],
+            ['amount', tr("修改金额", "Amount"), 'coins', p.primarySoft, p.primary],
+            ['edit', tr("编辑", "Edit"), 'list', p.cardAlt, p.text],
+            ['more', tr("更多", "More"), 'wallet', p.cardAlt, p.textSecondary],
           ] as const).map(([mode, label, icon, color, ink], index) => (
             <Pressable key={mode} accessibilityRole="button" accessibilityLabel={label}
               onPress={() => actions.show(mode, tx)}
@@ -151,12 +152,12 @@ export function TxSwipe({ tx, onPress, children, background }: Props) {
         </View>
       )}
       <Animated.View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: background ?? p.card, transform: [{ translateX }] }}>
-        <Pressable accessibilityRole="button" accessibilityHint="点按查看详情，左滑修改金额或编辑"
+        <Pressable accessibilityRole="button" accessibilityHint={tr("点按查看详情，左滑修改金额或编辑", "Tap for details or swipe left to edit")}
           style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.65 : 1 })}
           onPress={() => { if (!outside.current && !actions.dismiss()) onPress(); }}>
           {children}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="账单操作" accessibilityHint="修改金额、编辑、复制或删除"
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("账单操作", "Entry actions")} accessibilityHint={tr("修改金额、编辑、复制或删除", "Change amount, edit, copy or delete")}
           onPress={() => actions.show('more', tx)}
           style={({ pressed }) => ({ width: 44, minHeight: 52, justifyContent: 'center', alignItems: 'center', opacity: pressed ? 0.6 : 1 })}>
           <Icon name="ellipsis-horizontal" size={18} color={p.textTertiary} />

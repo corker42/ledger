@@ -1,3 +1,5 @@
+import { t as tr, label as displayLabel } from '../i18n';
+import { sampleText } from '../utils/sampleText';
 // 交易详情：查看、编辑、删除、确认入账、复制为新记录
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,6 +11,10 @@ import { radius, spacing, typography } from '../theme/tokens';
 import { Button, Card, Divider, Icon, IconCircle, Money } from '../components/ui';
 import { AttachmentStrip } from '../components/Attachments';
 import { SettlementCard } from '../components/SettlementCard';
+import {bookCurrency} from '../i18n';
+import {readFx} from '../utils/exchange';
+import {FxSummary} from '../components/ExchangeSheet';
+import { ReceiptLines } from '../components/TopUp';
 import { confirmDeleteTx } from '../components/TxActions';
 import { txTags } from '../components/txActionsModel';
 import AddTransactionSheet from '../components/AddTransactionSheet';
@@ -27,21 +33,23 @@ export default function TxDetailScreen() {
   const p = usePalette();
   const nav = useNavigation<Nav>();
   const route = useRoute<R>();
-  const { refresh } = useApp();
+  const { refresh, setMonth, ledgerId, setLedgerId, hideAmount } = useApp();
   const { txId } = route.params;
 
+  const [spending,setSpending]=useState(false);
   const [editing, setEditing] = useState(false);
 
   const txQ = useQuery(() => getTransaction(txId), [txId]);
   const tx = txQ.data;
+  const fx=tx&&readFx(tx.fx_json,tx.amount,bookCurrency());
 
   if (!tx) {
     return (
       <View style={{ flex: 1, backgroundColor: p.bg, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ ...typography.body, color: p.textTertiary }}>
-          {txQ.loading ? '正在读取账单…' : txQ.error ? '读取账单失败' : '记录不存在或已删除'}
+          {txQ.loading ? tr("正在读取账单…", "Loading entry…") : txQ.error ? tr("读取账单失败", "Could not load entry") : tr("记录不存在或已删除", "Entry unavailable or deleted")}
         </Text>
-        {!txQ.loading && <Button title="返回" variant="ghost" onPress={() => nav.goBack()} />}
+        {!txQ.loading && <Button title={tr("返回", "Back")} variant="ghost" onPress={() => nav.goBack()} />}
       </View>
     );
   }
@@ -69,7 +77,7 @@ export default function TxDetailScreen() {
       await updateTransaction(tx.id, { status: 'pending' });
       refresh();
     } catch (err) {
-      Alert.alert('无法标记为待确认', err instanceof Error ? err.message : '请稍后重试');
+      Alert.alert(tr("无法标记为待确认", "Could not mark as pending"), err instanceof Error ? err.message : tr("请稍后重试", "Try again later"));
     }
   };
 
@@ -84,18 +92,18 @@ export default function TxDetailScreen() {
   };
 
   const lines: { label: string; value: string }[] = [
-    { label: '日期', value: tx.date.slice(0, 4) + '年' + cnDateWithWeek(tx.date) + (tx.time ? ` ${tx.time}` : '') },
-    { label: '账本', value: tx.ledger_name ?? '-' },
+    { label: tr("日期", "Date"), value: tx.date.slice(0, 4) + tr("年", " ") + cnDateWithWeek(tx.date) + (tx.time ? ` ${tx.time}` : '') },
+    { label: tr("账本", "Ledger"), value: displayLabel(tx.ledger_name ?? '-') },
     {
-      label: isTransfer ? '转出账户' : '账户',
-      value: tx.account_name ?? '未指定',
+      label: isTransfer ? tr("转出账户", "From") : tr("账户", "Account"),
+      value: displayLabel(tx.account_name ?? tr("未指定", "Not set")),
     },
   ];
-  if (tx.place) lines.push({label:'地点',value:tx.place});
-  if (isTransfer) lines.push({ label: '转入账户', value: tx.to_account_name ?? '未指定' });
+  if (tx.place) lines.push({label:tr("地点", "Place"),value:sampleText(tx, tx.place)});
+  if (isTransfer) lines.push({ label: tr("转入账户", "To"), value: displayLabel(tx.to_account_name ?? tr("未指定", "Not set")) });
   if (tx.category_name) {
     const path = [tx.root_category_id !== tx.parent_category_id && tx.parent_category_id ? tx.root_category_name : null, tx.parent_category_name, tx.category_name];
-    lines.push({ label: '分类', value: path.filter(Boolean).join(' › ') });
+    lines.push({ label: tr("分类", "Category"), value: path.filter(Boolean).map(s => displayLabel(s!)).join(' › ') });
   }
 
   return (
@@ -109,14 +117,14 @@ export default function TxDetailScreen() {
           paddingVertical: spacing.sm,
         }}
       >
-        <Pressable accessibilityRole="button" accessibilityLabel="返回" onPress={() => nav.goBack()} style={{ width: 72, height: 44, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("返回", "Back")} onPress={() => nav.goBack()} style={{ width: 72, height: 44, justifyContent: 'center' }}>
           <Icon name="chevron-back" size={24} color={p.text} />
         </Pressable>
-        <Text style={{ ...typography.heading, color: p.text }}>详情</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="编辑账单" onPress={() => setEditing(true)}
+        <Text style={{ ...typography.heading, color: p.text }}>{tr("详情", "Details")}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr("编辑账单", "Edit entry")} onPress={() => setEditing(true)}
           style={{ width: 72, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
           <Icon name="create-outline" size={20} color={p.primary} />
-          <Text style={{ ...typography.bodyStrong, color: p.primary }}>编辑</Text>
+          <Text style={{ ...typography.bodyStrong, color: p.primary }}>{tr("编辑", "Edit")}</Text>
         </Pressable>
       </View>
 
@@ -125,17 +133,34 @@ export default function TxDetailScreen() {
           <IconCircle name={icon} color={color} size={56} iconSize={26} />
           <Text style={{ ...typography.body, color: p.textSecondary, marginTop: 10 }}>
             {isTransfer
-              ? `${tx.account_name ?? '未指定'} → ${tx.to_account_name ?? '未指定'}`
-              : tx.category_name ?? '未分类'}
+              ? `${displayLabel(tx.account_name ?? tr("未指定", "Not set"))} → ${displayLabel(tx.to_account_name ?? tr("未指定", "Not set"))}`
+              : displayLabel(tx.category_name ?? tr("未分类", "Uncategorized"))}
           </Text>
-          <Money
+          {tx.credited!=null?<View style={{alignSelf:'stretch',marginTop:12}}><ReceiptLines paid={tx.amount} credited={tx.credited}/></View>:<Money
             cents={tx.amount}
             type={tx.type}
             showSign
             size={34}
             style={{ marginTop: 6, fontWeight: '700' }}
             symbol
-          />
+          />}
+          {fx&&<View style={{marginTop:10}}><FxSummary fx={fx} hidden={hideAmount}/></View>}
+          {tx.fx_json&&!fx&&<Text style={{color:p.warning}}>{tr('原币信息需要核对','Review currency information')}</Text>}
+          {tx.status==='done' && (tx.credited!=null||tx.type==='expense')&&
+            <Button variant="ghost" icon="sparkles-outline"
+              title={tx.credited!=null?tr('问这笔充值','Ask about this top-up'):tr('问这笔消费','Ask about this purchase')}
+              onPress={async()=>{
+                try {
+                  if (tx.ledger_id!==ledgerId) await setLedgerId(tx.ledger_id);
+                  setMonth(tx.date.slice(0,7));
+                  nav.navigate('Tabs',{screen:'Explore',params:{target:tx.credited!=null?'topup':'entry',id:tx.id,ledgerId:tx.ledger_id,nonce:Date.now()}});
+                } catch {Alert.alert(tr('账本已变化，请重新打开。','Reopen this ledger.'));}
+              }}/>}
+          {tx.status==='done'&&tx.type==='expense'&&tx.ledger_id===ledgerId&&!hideAmount&&
+            <Button variant="soft" icon="ticket-outline" title={tr('从这笔拼一趟','Make a trip from this entry')}
+              onPress={()=>nav.navigate('DayDesk',{ledgerId:tx.ledger_id,anchor:tx.id,date:tx.date})}/>}
+          {tx.status==='done'&&tx.credited!=null&&tx.to_account_id!=null&&
+            <Button title={tr('用这张卡记消费','Pay with this card')} variant="soft" icon="card-outline" onPress={()=>setSpending(true)}/>}
           {tx.status === 'pending' ? (
             <View
               style={{
@@ -147,12 +172,12 @@ export default function TxDetailScreen() {
               }}
             >
               <Text style={{ ...typography.caption, color: p.warning }}>
-                待确认 · 尚未计入余额
+                {tr("待确认 · 尚未计入余额", "Pending · excluded from balance")}
               </Text>
             </View>
           ) : null}
           {tx.note ? (
-            <Text style={{ ...typography.body, color: p.text, marginTop: 12 }}>{tx.note}</Text>
+            <Text style={{ ...typography.body, color: p.text, marginTop: 12 }}>{sampleText(tx, tx.note)}</Text>
           ) : null}
           {tags.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -166,7 +191,7 @@ export default function TxDetailScreen() {
                     backgroundColor: p.cardAlt,
                   }}
                 >
-                  <Text style={{ ...typography.micro, color: p.textSecondary }}>#{t}</Text>
+                  <Text style={{ ...typography.micro, color: p.textSecondary }}>#{sampleText(tx,t)}</Text>
                 </View>
               ))}
             </View>
@@ -200,18 +225,21 @@ export default function TxDetailScreen() {
         </Card>
 
         {tx.status === 'pending' ? (
-          <Button title="确认入账" icon="checkmark-circle" onPress={confirm} />
+          <Button title={tr("确认入账", "Confirm entry")} icon="checkmark-circle" onPress={confirm} />
         ) : (
           <Button
-            title="标记为待确认"
+            title={tr("标记为待确认", "Mark as pending")}
             variant="soft"
             icon="time-outline"
             onPress={toggleStatus}
           />
         )}
-        <Button title="删除" variant="soft" danger icon="trash-outline" onPress={remove} />
+        <Button title={tr("删除", "Delete")} variant="soft" danger icon="trash-outline" onPress={remove} />
       </ScrollView>
 
+      {spending&&<AddTransactionSheet visible onClose={()=>setSpending(false)}
+        preset={{type:'expense',account_id:tx.to_account_id,ledger_id:tx.ledger_id}}
+        onSaved={()=>Alert.alert(tr('消费已保存','Purchase saved'))}/>}
       <AddTransactionSheet
         visible={editing}
         onClose={() => setEditing(false)}

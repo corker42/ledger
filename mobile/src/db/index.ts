@@ -1,5 +1,6 @@
 // 本地数据库：打开、迁移、种子、整库导出。
 import * as SQLite from 'expo-sqlite';
+import {currencies,readFx,type Currency} from '../utils/exchange';
 import { MIGRATIONS, SCHEMA_VERSION, seedFruitSql } from './schema';
 import {
   DEFAULT_ACCOUNTS,
@@ -11,24 +12,54 @@ import {
 
 const DB_NAME = 'taizhang.db';
 
-let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let dbPromise:Promise<SQLite.SQLiteDatabase>|undefined;
+let deviceDb:Promise<SQLite.SQLiteDatabase>|undefined;
+let active:Currency='CNY';
+export const activeCurrency=()=>active;
 
-/** 打开（首次调用时创建）数据库连接 */
-export function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (!dbPromise) {
-    dbPromise = openAndMigrate();
-  }
-  return dbPromise;
+// The original database owns device settings. Every currency has its own account and budget scope.
+// A running JS instance always keeps the same connection, including during a switch or an in-flight save.
+export function getDeviceDb() {
+  return deviceDb??(deviceDb=openAndMigrate('CNY'));
+}
+export function getDb():Promise<SQLite.SQLiteDatabase> {
+  return dbPromise??(dbPromise=openActive());
+}
+async function openActive() {
+  const device=await getDeviceDb();
+  const setting=await device.getFirstAsync<{value:Currency}>("SELECT value FROM settings WHERE key='profile_currency'");
+  const next=setting?.value??'CNY';
+  if(!currencies.includes(next)||next==='CNY')return device;
+  const target=await openAndMigrate(next);
+  active=next;
+  return target;
 }
 
-async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync(DB_NAME);
-  await db.execAsync('PRAGMA journal_mode = WAL;');
-  await db.execAsync('PRAGMA foreign_keys = ON;');
+export async function stageCurrency(next:Currency) {
+  if(!currencies.includes(next))throw Error('不支持的账本币种');
+  const device=await getDeviceDb();
+  if(next!=='CNY'&&next!==active) {
+    // Validate the destination before changing the startup choice.
+    const check=await openAndMigrate(next);
+    await check.closeAsync();
+  }
+  await device.runAsync("INSERT OR REPLACE INTO settings(key,value) VALUES('profile_currency',?)",next);
+}
 
-  await migrate(db);
-  await seedIfNeeded(db);
-  return db;
+async function openAndMigrate(currency:Currency):Promise<SQLite.SQLiteDatabase> {
+  const db=await SQLite.openDatabaseAsync(currency==='CNY'?DB_NAME:'taizhang-'+currency+'.db');
+  try {
+    await db.execAsync('PRAGMA journal_mode = WAL;');
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    await migrate(db);
+    await seedIfNeeded(db,currency);
+    const base=await db.getFirstAsync<{value:string}>("SELECT value FROM settings WHERE key='currency'");
+    if((base?.value??'CNY')!==currency)throw Error('账本币种与数据库不匹配，请检查备份。');
+    return db;
+  } catch(e) {
+    await db.closeAsync();
+    throw e;
+  }
 }
 
 async function migrate(db:SQLite.SQLiteDatabase) {
@@ -49,7 +80,7 @@ async function migrate(db:SQLite.SQLiteDatabase) {
 }
 
 /** 幂等播种：只有完全没有账本时才写入默认数据 */
-async function seedIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
+async function seedIfNeeded(db: SQLite.SQLiteDatabase,currency:Currency): Promise<void> {
   const { cnt } = (await db.getFirstAsync<{ cnt: number }>(
     'SELECT COUNT(*) AS cnt FROM ledgers',
   )) ?? { cnt: 0 };
@@ -58,7 +89,7 @@ async function seedIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       'INSERT INTO ledgers (name, icon, color, is_default, sort_order) VALUES (?,?,?,1,0)',
-      DEFAULT_LEDGER.name,
+      currency==='CNY'?DEFAULT_LEDGER.name:currency+' · '+DEFAULT_LEDGER.name,
       DEFAULT_LEDGER.icon,
       DEFAULT_LEDGER.color,
     );
@@ -111,7 +142,7 @@ async function seedIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
     await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', 'theme', 'system');
     // 新装体验雪夜。已有账本即使从未手选主题，升级也沿用原来的配色。
     await db.runAsync('INSERT OR IGNORE INTO settings (key, value) VALUES (?,?)', 'theme_id', 'christmas');
-    await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', 'currency', 'CNY');
+    await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', 'currency', currency);
     await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', 'hide_amount', '0');
     await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', 'biometric', '0');
     await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', 'month_start_day', '1');
@@ -142,7 +173,15 @@ export async function restoreDb(data: Uint8Array, rename?:Map<string,string>): P
       if(!present) throw new Error('备份缺少数据表 '+table);
     }
     await migrate(source);
-    await source.getAllAsync('SELECT amount, ledger_id, date, place, attachments, import_ref FROM transactions LIMIT 0');
+    const base=await source.getFirstAsync<{value:string}>("SELECT value FROM settings WHERE key='currency'");
+    const target=await getDb();
+    if((base?.value??'CNY')!==active)throw Error('备份币种不同。请先切换到对应的币种账本。');
+    // Restoring a book must never redirect the next launch to an unrelated database.
+    await source.runAsync("DELETE FROM settings WHERE key='profile_currency'");
+    const converted=await source.getAllAsync<{fx_json:string;amount:number}>('SELECT fx_json,amount FROM transactions WHERE fx_json IS NOT NULL');
+    if(converted.some(row=>!readFx(row.fx_json,row.amount,active)))throw Error('备份中的外币账单金额或汇率无效。');
+    await source.getAllAsync('SELECT amount, credited, fx_json, ledger_id, date, place, attachments, import_ref FROM transactions LIMIT 0');
+    await source.getAllAsync('SELECT credited FROM entry_templates LIMIT 0');
     await source.getAllAsync('SELECT ledger_id, token, source, imported, created_at FROM latest_imports LIMIT 0');
     await source.getAllAsync('SELECT ledger_id, tx_id FROM import_undo_rows LIMIT 0');
     await source.getAllAsync('SELECT ledger_id, income_id, expense_id FROM settlement_links LIMIT 0');
@@ -157,7 +196,6 @@ export async function restoreDb(data: Uint8Array, rename?:Map<string,string>): P
         }
       });
     }
-    const target=await getDb();
     // 设备认证由当前手机管理，恢复账本时保留本机开关。
     const localLock = await target.getFirstAsync<{value:string}>('SELECT value FROM settings WHERE key=?', 'biometric');
     await source.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', 'biometric', (localLock?.value === '1' || localLock?.value === 'true') ? '1' : '0');

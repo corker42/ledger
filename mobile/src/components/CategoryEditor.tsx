@@ -1,3 +1,4 @@
+import { t as tr, label as displayName } from '../i18n';
 import React, { useRef, useState } from 'react';
 import { Alert, Keyboard, Pressable, Text, View } from 'react-native';
 import { CATEGORY_COLORS } from '../db/seed';
@@ -34,14 +35,14 @@ export function CategoryEditor({ parents, node, type, roots, onClose, onSaved, o
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const level = ['一级', '二级', '三级'][parents.length];
-  const title = (node ? '编辑' : '新增') + level + '分类';
+  const title = tr((node ? '编辑' : '新增') + level + '分类', (node ? 'Edit ' : 'New ') + (parents.length ? 'subcategory' : 'category'));
   const save = async () => {
     if (writing.current) return;
     const clean = name.trim();
-    if (!clean) return Alert.alert('请输入分类名称');
+    if (!clean) return Alert.alert(tr('请输入分类名称', 'Enter a category name'));
     const siblings = parent?.children ?? roots;
     if (siblings.some(n => n.id !== node?.id && n.name.trim().toLowerCase() === clean.toLowerCase())) {
-      return Alert.alert('这里已有同名分类', '请换一个名称，或返回选择已有分类。');
+      return Alert.alert(tr('这里已有同名分类', 'Category already exists'), tr('请换一个名称，或返回选择已有分类。', 'Use a different name or choose the existing category.'));
     }
     writing.current = true;
     setBusy(true);
@@ -58,7 +59,7 @@ export function CategoryEditor({ parents, node, type, roots, onClose, onSaved, o
     } catch (e) {
       writing.current = false;
       setBusy(false);
-      Alert.alert('分类保存失败', e instanceof Error ? e.message : String(e));
+      Alert.alert(tr('分类保存失败', 'Could not save category'), e instanceof Error ? e.message : String(e));
       return;
     }
     refresh();
@@ -70,30 +71,30 @@ export function CategoryEditor({ parents, node, type, roots, onClose, onSaved, o
       right={
         <Pressable onPress={save} disabled={busy || !name.trim()} accessibilityRole="button"
           style={{ paddingVertical: 6, opacity: busy || !name.trim() ? 0.5 : 1 }}>
-          <Text style={{ ...typography.bodyStrong, color: p.primary }}>保存</Text>
+          <Text style={{ ...typography.bodyStrong, color: p.primary }}>{tr('保存', 'Save')}</Text>
         </Pressable>
       }>
       <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.sm }}>
         <Text style={{ ...typography.caption, color: p.textSecondary }}>
-          {[type === 'income' ? '收入' : '支出', ...parents.map(n => n.name)].join('  ›  ')}
+          {[type === 'income' ? tr('收入', 'Income') : tr('支出', 'Expense'), ...parents.map(n => displayName(n.name))].join('  ›  ')}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <IconCircle name={icon} color={color} size={42} />
           <Input style={{ flex: 1 }} autoFocus={!node} value={name} onChangeText={setName}
-            placeholder={parent?.name === '水果' ? '例如：蓝莓' : '输入分类名称'}
+            placeholder={parent?.name === '水果' ? tr('例如：蓝莓', 'e.g. Blueberries') : tr('输入分类名称', 'Category name')}
             onSubmitEditing={save} returnKeyType="done" />
         </View>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
           onPress={() => { Keyboard.dismiss(); setExpanded(!expanded); }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 42 }}>
           <View style={{ backgroundColor: color, width: 14, height: 14, borderRadius: 7 }} />
-          <Text style={{ ...typography.body, color: p.text, flex: 1 }}>图标与报表颜色</Text>
+          <Text style={{ ...typography.body, color: p.text, flex: 1 }}>{tr('图标与报表颜色', 'Icon and chart color')}</Text>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={p.textSecondary} />
         </Pressable>
         {expanded && <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {[...new Set([parent?.color ?? p.primary, node?.color ?? p.primary, ...CATEGORY_COLORS])].map(c => (
-              <Pressable key={c} accessibilityRole="button" accessibilityLabel={'颜色 ' + c}
+              <Pressable key={c} accessibilityRole="button" accessibilityLabel={tr('颜色 ', 'Color ') + c}
                 accessibilityState={{ selected: c === color }} onPress={() => setColor(c)}
                 style={{ padding: 3, borderRadius: 20, borderWidth: 2, borderColor: c === color ? p.text : 'transparent' }}>
                 <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c }} />
@@ -102,8 +103,8 @@ export function CategoryEditor({ parents, node, type, roots, onClose, onSaved, o
           </View>
           <IconGallery value={icon} select={setIcon} />
         </>}
-        <Button loading={busy} disabled={!name.trim()} title={selectOnSave ? '保存并选用' : '保存分类'} onPress={save} />
-        {node && onDelete && <Button title="删除此分类" icon="trash-outline" variant="ghost" danger
+        <Button loading={busy} disabled={!name.trim()} title={selectOnSave ? tr('保存并选用', 'Save and use') : tr('保存分类', 'Save category')} onPress={save} />
+        {node && onDelete && <Button title={tr('删除此分类', 'Delete category')} icon="trash-outline" variant="ghost" danger
           disabled={busy} onPress={() => { Keyboard.dismiss(); onDelete(node); }} />}
       </View>
     </Sheet>

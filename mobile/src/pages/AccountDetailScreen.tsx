@@ -1,3 +1,5 @@
+import {currencyLabel} from '../i18n';
+import { t as tr, label as displayLabel } from '../i18n';
 // 账户详情：余额、待确认、流水、余额调节
 import React, { useCallback, useMemo } from 'react';
 import {
@@ -50,7 +52,7 @@ export default function AccountDetailScreen() {
   const balanceCard = (
     <Card style={{ alignItems: 'center', paddingVertical: spacing.xl }}>
       <IconCircle name={acc?.icon ?? 'wallet'} color={acc?.color ?? p.primary} size={56} iconSize={26} />
-      <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 10 }}>当前余额</Text>
+      <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 10 }}>{tr("当前余额", "Current balance")}</Text>
       <Money
         cents={acc?.balance ?? 0}
         type="plain"
@@ -60,17 +62,17 @@ export default function AccountDetailScreen() {
       />
       {acc && acc.pending !== 0 ? (
         <Text style={{ ...typography.caption, color: p.warning, marginTop: 8 }}>
-          待确认净变动 {hideAmount?'••••':formatMoney(-acc.pending,{sign:true})} 元
+          {tr("待确认净变动", "Pending")} {hideAmount?'••••':formatMoney(-acc.pending,{sign:true})} {currencyLabel("元", "CNY")}
         </Text>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: spacing.lg }}>
         <Button
-          title="核对余额"
+          title={tr("核对余额", "Reconcile")}
           disabled={!acc}
           variant="soft"
           icon="sync-outline"
           onPress={() => {
-            if (hideAmount) return Alert.alert('请先在首页显示金额，再核对余额。');
+            if (hideAmount) return Alert.alert(tr("请先在首页显示金额，再核对余额。", "Show amounts on Home before reconciling."));
             setReconOpen(true);
           }}
           style={{ paddingHorizontal: 18, height: 40 }}
@@ -130,7 +132,7 @@ export default function AccountDetailScreen() {
           }}
         >
           <View style={{ padding: spacing.lg, paddingBottom: spacing.sm }}>
-            <Text style={{ ...typography.heading, color: p.text }}>流水</Text>
+            <Text style={{ ...typography.heading, color: p.text }}>{tr("流水", "Entries")}</Text>
           </View>
         </View>
       </View>
@@ -155,7 +157,7 @@ export default function AccountDetailScreen() {
         <Pressable onPress={() => nav.goBack()} hitSlop={10} style={{ padding: 6 }}>
           <Icon name="chevron-back" size={24} color={p.text} />
         </Pressable>
-        <Text style={{ ...typography.heading, color: p.text }}>{acc?.name ?? '账户'}</Text>
+        <Text style={{ ...typography.heading, color: p.text }}>{displayLabel(acc?.name ?? tr("账户", "Account"))}</Text>
         <View style={{ width: 34 }} />
       </View>
 
@@ -166,9 +168,9 @@ export default function AccountDetailScreen() {
         <BalanceTrend accountId={accountId}/>
           <Card padded={false}>
             <View style={{ padding: spacing.lg, paddingBottom: spacing.sm }}>
-              <Text style={{ ...typography.heading, color: p.text }}>流水</Text>
+              <Text style={{ ...typography.heading, color: p.text }}>{tr("流水", "Entries")}</Text>
             </View>
-            <EmptyState icon="receipt-outline" title="这个账户还没有流水" />
+            <EmptyState icon="receipt-outline" title={tr("这个账户还没有流水", "No entries for this account")} />
           </Card>
         </ScrollView>
       ) : (

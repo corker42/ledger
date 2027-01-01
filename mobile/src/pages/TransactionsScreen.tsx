@@ -1,3 +1,5 @@
+import {currencyLabel} from '../i18n';
+import { t as tr, label as displayLabel } from '../i18n';
 import { CategoryPathPicker } from '../components/CategoryPathPicker';
 import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -21,7 +23,7 @@ import { currentMonthStr, formatMoney, monthEnd, monthStart, shiftMonth, yuanToC
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ViewMode = 'list' | 'calendar';
 interface Filters {
-  type: TxType | 'all';
+  type: TxType | 'all' | 'topup';
   status: TxStatus | 'all';
   categoryId: number | null;
   accountId: number | null;
@@ -52,7 +54,9 @@ export default function TransactionsScreen() {
   const pending = filters.status === 'pending';
   const filter: TxFilter = useMemo(() => ({
     ledgerId, keyword: query,
-    type: filters.type, status: filters.status, accountId: filters.accountId, categoryId: filters.categoryId,
+    type: filters.type === 'topup' ? 'transfer' : filters.type,
+    onlyTopUps: filters.type === 'topup', excludeTopUps: filters.type === 'transfer',
+    status: filters.status, accountId: filters.accountId, categoryId: filters.categoryId,
     minAmount: filters.minAmount ? yuanToCents(filters.minAmount) : undefined,
     maxAmount: filters.maxAmount ? yuanToCents(filters.maxAmount) : undefined,
     startDate: allMonths ? undefined : monthStart(month),
@@ -89,9 +93,9 @@ export default function TransactionsScreen() {
   const money = (value: number) => hideAmount ? '****' : formatMoney(value);
   const openFilters = () => { Keyboard.dismiss(); setFilterOpen(true); };
   const summary = [
-    [pending ? '待付' : '支出', totals ? money(totals.expense) : '—'],
-    [pending ? '待收' : '收入', totals ? money(totals.income) : '—'],
-    ['笔数', totals ? String(totals.count) : '—'],
+    [pending ? tr("待付", "Payable") : tr("支出", "Expenses"), totals ? money(totals.expense) : '—'],
+    [pending ? tr("待收", "Due in") : tr("收入", "Income"), totals ? money(totals.income) : '—'],
+    [tr("笔数", "Entries"), totals ? String(totals.count) : '—'],
   ];
 
   const calendarHeader = calendar ? (
@@ -101,18 +105,18 @@ export default function TransactionsScreen() {
         onSelect={date => setDay(selected === date ? null : date)} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 42 }}>
         <Text style={{ ...typography.caption, color: p.textSecondary }}>
-          {selected ?? '点日期查看当天账单'}
+          {selected ?? tr("点日期查看当天账单", "Tap a date to view entries")}
         </Text>
         {selected && <Pressable onPress={() => setDay(null)} style={{ padding: 10 }}>
-          <Text style={{ ...typography.caption, color: p.primary }}>看整月</Text>
+          <Text style={{ ...typography.caption, color: p.primary }}>{tr("看整月", "Full month")}</Text>
         </Pressable>}
       </View>
     </View>
   ) : undefined;
   const empty = calendar && !selected ? undefined : (
     <EmptyState icon="receipt-outline"
-      title={isFiltered ? '没有符合条件的记录' : selected ? '这一天没有记录' : allMonths ? '还没有账单' : '本月还没有记录'}
-      action={isFiltered ? '清除筛选与搜索' : '记一笔'}
+      title={isFiltered ? tr("没有符合条件的记录", "No matches") : selected ? tr("这一天没有记录", "No entries that day") : allMonths ? tr("还没有账单", "No entries yet") : tr("本月还没有记录", "No entries this month")}
+      action={isFiltered ? tr("清除筛选与搜索", "Clear filters and search") : tr("记一笔", "Add entry")}
       onAction={isFiltered ? clearFilters : () => setAddVisible(true)} />
   );
   const button = (icon: string, label: string, onPress: () => void, count = 0) => (
@@ -136,35 +140,35 @@ export default function TransactionsScreen() {
           {search ? (
             <>
               <TextInput value={keyword} onChangeText={setKeyword}
-                accessibilityLabel="搜索账单" placeholder="搜索地点、备注、分类或标签"
+                accessibilityLabel={tr("搜索账单", "Search entries")} placeholder={tr("搜索地点、备注、分类或标签", "Place, note, category or tag")}
                 placeholderTextColor={p.textTertiary} autoFocus returnKeyType="search" onSubmitEditing={Keyboard.dismiss}
                 style={{ flex: 1, height: 44, borderRadius: radius.md, backgroundColor: p.card,
                   paddingHorizontal: 12, color: p.text, ...typography.body }} />
-              {button('close-circle', '结束搜索', cancelSearch)}
+              {button('close-circle', tr("结束搜索", "Close search"), cancelSearch)}
             </>
           ) : (
             <>
               <View style={{ flex: 1, marginRight: 6 }}>
                 <Segmented<ViewMode> value={view} onChange={next => { setDay(null); setView(next); }}
-                  options={[{ value: 'list', label: '列表' }, { value: 'calendar', label: '日历' }]} />
+                  options={[{ value: 'list', label: tr("列表", "List") }, { value: 'calendar', label: tr("日历", "Calendar") }]} />
               </View>
-              {button('add-circle-outline', '记一笔', () => setAddVisible(true))}
-              {button('search-outline', '搜索全部月份', () => { setView('list'); setDay(null); setSearch('all'); })}
+              {button('add-circle-outline', tr("记一笔", "Add entry"), () => setAddVisible(true))}
+              {button('search-outline', tr("搜索全部月份", "Search all months"), () => { setView('list'); setDay(null); setSearch('all'); })}
             </>
           )}
-          {button('options-outline', '筛选账单', openFilters, activeCount)}
+          {button('options-outline', tr("筛选账单", "Filter entries"), openFilters, activeCount)}
         </View>
 
         {search ? (
           <View style={{ flexDirection: 'row', gap: 10, padding: spacing.md }}>
-            <Chip label="全部月份" active={allMonths} onPress={() => setSearch('all')} />
-            <Chip label={month.replace('-', ' 年 ') + ' 月'} active={!allMonths} onPress={() => setSearch('month')} />
+            <Chip label={tr("全部月份", "All months")} active={allMonths} onPress={() => setSearch('all')} />
+            <Chip label={tr(month.replace('-', ' 年 ') + ' 月', month)} active={!allMonths} onPress={() => setSearch('month')} />
           </View>
         ) : allMonths ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
             minHeight: 54, paddingHorizontal: spacing.lg }}>
-            <Text style={{ ...typography.heading, color: p.text }}>全部月份</Text>
-            <Chip label="按月查看" onPress={() => setFilters({ ...filters, allMonths: false })} />
+            <Text style={{ ...typography.heading, color: p.text }}>{tr("全部月份", "All months")}</Text>
+            <Chip label={tr("按月查看", "By month")} onPress={() => setFilters({ ...filters, allMonths: false })} />
           </View>
         ) : (
           <MonthHeader month={month} onPrev={() => changeMonth(shiftMonth(month, -1))}
@@ -183,7 +187,7 @@ export default function TransactionsScreen() {
         </View>
         {pending || !!totals?.pending ? (
           <Text style={{ color: p.textSecondary, ...typography.caption, marginLeft: spacing.lg, marginVertical: 4 }}>
-            {pending ? '待确认的金额未计入余额' : '含 ' + totals?.pending + ' 笔待确认，未计入收支'}
+            {pending ? tr("待确认的金额未计入余额", "Pending amounts are excluded from balances.") : tr("含 ", "Includes ") + totals?.pending + tr(" 笔待确认，未计入收支", " pending, excluded from totals")}
           </Text>
         ) : null}
         <TxDayList page={page} onPress={openTx} totals={totals?.byDate ?? {}} showYear={allMonths}
@@ -210,59 +214,59 @@ function FilterSheet({ initial, showTime, onApply, onClose }: {
   const apply = () => {
     const min = draft.minAmount.trim(), max = draft.maxAmount.trim();
     if ([min, max].some(v => v && !/^(?:\d{1,11}(?:\.\d{0,2})?|\.\d{1,2})$/.test(v))) {
-      setError('请输入有效金额，最多两位小数。');
+      setError(tr("请输入有效金额，最多两位小数。", "Enter an amount with up to two decimal places."));
       return;
     }
     if (max && yuanToCents(min) > yuanToCents(max)) {
-      setError('最小金额不能高于最大金额。');
+      setError(tr("最小金额不能高于最大金额。", "Minimum cannot exceed maximum."));
       return;
     }
     onApply({ ...draft, minAmount: min, maxAmount: max });
   };
   const label = { ...typography.caption, color: p.textSecondary };
   return (
-    <Sheet visible onClose={onClose} title="筛选"
+    <Sheet visible onClose={onClose} title={tr("筛选", "Filters")}
       right={<Pressable onPress={() => patch(defaults)} hitSlop={8}>
-        <Text style={{ ...typography.body, color: p.primary }}>重置</Text>
+        <Text style={{ ...typography.body, color: p.primary }}>{tr("重置", "Reset")}</Text>
       </Pressable>}>
       <View style={{ padding: spacing.lg, gap: 12 }}>
-        <Text style={label}>类型</Text>
+        <Text style={label}>{tr("类型", "Type")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {([['all','全部'],['expense','支出'],['income','收入'],['transfer','转账']] as const).map(([type, name]) =>
+          {([['all',tr("全部", "All")],['expense',tr("支出", "Expenses")],['income',tr("收入", "Income")],['transfer',tr("转账", "Transfer")],['topup',tr("充值", "Top-up")]] as const).map(([type, name]) =>
             <Chip key={type} label={name} active={draft.type === type}
               onPress={() => patch({ type, categoryId: type === draft.type ? draft.categoryId : null })} />)}
         </View>
-        <Text style={label}>状态</Text>
+        <Text style={label}>{tr("状态", "Status")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {([['all','全部'],['done','已入账'],['pending','待确认']] as const).map(([status, name]) =>
+          {([['all',tr("全部", "All")],['done',tr("已入账", "Confirmed")],['pending',tr("待确认", "Pending")]] as const).map(([status, name]) =>
             <Chip key={status} label={name} active={draft.status === status} onPress={() => patch({ status })} />)}
         </View>
-        {draft.type !== 'transfer' && <>
-          <Text style={label}>分类</Text>
+        {draft.type !== 'transfer' && draft.type !== 'topup' && <>
+          <Text style={label}>{tr("分类", "Category")}</Text>
           <CategoryPathPicker categories={(cats.data ?? []).filter(c => draft.type === 'all' || c.type === draft.type)}
-            value={draft.categoryId} resetLabel="全部分类" onChange={categoryId => patch({ categoryId })} />
+            value={draft.categoryId} resetLabel={tr("全部分类", "All categories")} onChange={categoryId => patch({ categoryId })} />
         </>}
-        <Text style={label}>账户</Text>
+        <Text style={label}>{tr("账户", "Account")}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ gap: 8 }}>
-          <Chip label="全部账户" active={!draft.accountId} onPress={() => patch({ accountId: null })} />
-          {accounts.data?.map(a => <Chip key={a.id} label={a.name} icon={a.icon} active={draft.accountId === a.id}
+          <Chip label={tr("全部账户", "All accounts")} active={!draft.accountId} onPress={() => patch({ accountId: null })} />
+          {accounts.data?.map(a => <Chip key={a.id} label={displayLabel(a.name)} icon={a.icon} active={draft.accountId === a.id}
             onPress={() => patch({ accountId: draft.accountId === a.id ? null : a.id })} />)}
         </ScrollView>
-        <Text style={label}>金额范围（元）</Text>
+        <Text style={label}>{currencyLabel("金额范围（元）", "Range (CNY)")}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Input value={draft.minAmount} onChangeText={minAmount => patch({ minAmount })}
-            placeholder="最小金额" keyboardType="decimal-pad" style={{ flex: 1 }} />
-          <Text style={label}>至</Text>
+            placeholder={tr("最小金额", "Minimum")} keyboardType="decimal-pad" style={{ flex: 1 }} />
+          <Text style={label}>{tr("至", "to")}</Text>
           <Input value={draft.maxAmount} onChangeText={maxAmount => patch({ maxAmount })}
-            placeholder="最大金额" keyboardType="decimal-pad" style={{ flex: 1 }} />
+            placeholder={tr("最大金额", "Maximum")} keyboardType="decimal-pad" style={{ flex: 1 }} />
         </View>
         {showTime && <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label="当前月份" active={!draft.allMonths} onPress={() => patch({ allMonths: false })} />
-          <Chip label="全部月份" active={draft.allMonths} onPress={() => patch({ allMonths: true })} />
+          <Chip label={tr("当前月份", "This month")} active={!draft.allMonths} onPress={() => patch({ allMonths: false })} />
+          <Chip label={tr("全部月份", "All months")} active={draft.allMonths} onPress={() => patch({ allMonths: true })} />
         </View>}
         {!!error && <Text style={{ ...label, color: p.danger }}>{error}</Text>}
-        <Button title="完成" onPress={apply} />
+        <Button title={tr("完成", "Done")} onPress={apply} />
       </View>
     </Sheet>
   );

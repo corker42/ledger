@@ -10,18 +10,20 @@ import React, {
 } from 'react';
 import { readAppearance, colorsFor, resolveDark, type Appearance } from '../theme/appearance';
 import { useColorScheme } from 'react-native';
-import { getDb } from '../db';
+import {activeCurrency, getDb} from '../db';
 import type { Ledger } from '../db/types';
 import { listLedgers } from '../repo/ledgers';
 import { getSetting, loadSettings, setSetting, saveAppearance } from '../repo/settings';
 import { runDueOncePerDay } from '../repo/recurring';
 import { currentMonthStr } from '../utils/format';
 import type { Palette } from '../theme/tokens';
-import { initialMonth } from '../initialMonth';
+import { setDisplayCurrency, initialLanguage, setDisplayLanguage, type Language } from '../i18n';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
 interface AppState extends Appearance {
+  language: Language;
+  changeLanguage: (next: Language) => Promise<void>;
   ready: boolean;
   bootError: string | null;
 
@@ -52,6 +54,12 @@ interface AppState extends Appearance {
 const AppContext = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguage] = useState<Language>('zh');
+  const changeLanguage = useCallback(async (next: Language) => {
+    await setSetting('language', next);
+    setDisplayLanguage(next);
+    setLanguage(next);
+  }, []);
   const scheme = useColorScheme();
   const [ready, setReady] = useState(false);
   const [bootError, setBootError] = useState<string | null>(null);
@@ -89,7 +97,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         await getDb();
+        setDisplayCurrency(activeCurrency());
         await loadSettings();
+        const savedLanguage = initialLanguage(await getSetting('language'));
+        setDisplayLanguage(savedLanguage);
+        setLanguage(savedLanguage);
         const mode = (await getSetting('theme', 'system')) as ThemeMode;
         const savedTheme = await getSetting('theme_id', 'vinyl');
         const savedPet = await getSetting('pet_id', 'auto');
@@ -112,8 +124,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           list[0]?.id ??
           null;
         setLedgerIdState(active);
-        const restoredMonth = await initialMonth(active);
-        if (mounted.current && restoredMonth) setMonth(restoredMonth);
 
         const res = await runDueOncePerDay().catch(() => null);
         if (mounted.current) setAutoRecurringCount(res?.generated ?? 0);
@@ -150,6 +160,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AppState>(
     () => ({
+      language, changeLanguage,
       ready,
       bootError,
       palette,
@@ -171,6 +182,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       autoRecurringCount,
     }),
     [
+      language, changeLanguage,
       ready,
       bootError,
       palette,

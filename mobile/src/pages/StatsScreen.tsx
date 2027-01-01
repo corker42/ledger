@@ -1,3 +1,5 @@
+import { t as tr, label as displayLabel } from '../i18n';
+import { monthAbbr } from '../utils/monthAbbr';
 // 报表：分类构成、趋势、标签统计、下钻
 import React, { useMemo, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -19,6 +21,7 @@ import {
   Segmented,
 } from '../components/ui';
 import { BarChart, DonutChart, RankBar } from '../components/charts';
+import {topUpSummary} from '../repo/topups';
 import { TxActions } from '../components/TxActions';
 import { MotionAmount } from '../components/MotionAmount';
 import { TxRow } from '../components/TxRow';
@@ -84,25 +87,25 @@ function TrendRows({ stamp, kind, motion, onClose }: { motion: boolean; stamp: s
       <View onLayout={e => setHeight(e.nativeEvent.layout.height)} style={motion ? { position: 'absolute', left: 0, right: 0, top: 0 } : undefined}>
         <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: p.divider, marginTop: 8, marginHorizontal: spacing.lg }}>
           <Text style={{ ...typography.caption, color: p.textSecondary, flex: 1 }}>
-            {isMonth ? '当月' : '当日'}{kind === 'expense' ? '支出' : '收入'}明细
+            {isMonth ? tr("当月", "Monthly") : tr("当日", "Daily")}{tr('', ' ')}{kind === 'expense' ? tr("支出", "Expenses") : tr("收入", "Income")}{tr('明细','')}
           </Text>
           <Pressable accessibilityRole="button" onPress={() => setClosing(true)}
             style={{ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
-            <Text style={{ ...typography.caption, color: p.primary }}>收起</Text>
+            <Text style={{ ...typography.caption, color: p.primary }}>{tr("收起", "Hide")}</Text>
           </Pressable>
         </View>
         {error ? (
           <Pressable onPress={reload} style={{ padding: spacing.lg }}>
-            <Text style={{ color: p.primary }}>读取失败，点此重试</Text>
+            <Text style={{ color: p.primary }}>{tr("读取失败，点此重试", "Could not load. Tap to retry.")}</Text>
           </Pressable>
         ) : !data?.length ? (
-          <Text style={{ ...typography.caption, color: p.textSecondary, paddingHorizontal: spacing.lg }}>{data ? '没有已入账记录' : '正在读取明细…'}</Text>
+          <Text style={{ ...typography.caption, color: p.textSecondary, paddingHorizontal: spacing.lg }}>{data ? tr("没有已入账记录", "No confirmed entries") : tr("正在读取明细…", "Loading entries…")}</Text>
         ) : data.slice(0, limit).map(tx => (
           <TxRow key={tx.id} tx={tx} showDate={isMonth} onPress={t => nav.navigate('TxDetail', { txId: t.id })} />
         ))}
         {data && data.length > limit && !error && (
           <Pressable accessibilityRole="button" onPress={() => setLimit(limit + 20)} style={{ alignItems: 'center', padding: 12 }}>
-            <Text style={{ color: p.primary }}>更多流水</Text>
+            <Text style={{ color: p.primary }}>{tr("更多流水", "More entries")}</Text>
           </Pressable>
         )}
       </View>
@@ -116,9 +119,9 @@ function DetailPage({ query }: { query: Parameters<typeof categoryDrilldown>[0] 
   const { data, error, reload } = useQuery(() => categoryDrilldown(query),
     [query.start, query.end, query.ledgerId, query.type, query.categoryId, query.depth, query.parentId, query.offset]);
   if (error) return <Pressable onPress={reload} style={{ padding: spacing.lg }}>
-    <Text style={{ color: p.primary }}>明细读取失败，点此重试</Text>
+    <Text style={{ color: p.primary }}>{tr("明细读取失败，点此重试", "Could not load entries. Tap to retry.")}</Text>
   </Pressable>;
-  if (!data) return <Text style={{ color: p.textSecondary, padding: spacing.lg }}>正在读取明细…</Text>;
+  if (!data) return <Text style={{ color: p.textSecondary, padding: spacing.lg }}>{tr("正在读取明细…", "Loading entries…")}</Text>;
   return <>{data.map(tx => (
     <View key={tx.id}>
       <View style={{ height: 1, backgroundColor: p.divider, marginLeft: 68 }} />
@@ -135,6 +138,32 @@ export default function StatsScreen() {
   const target = jump?.month === month && jump.ledgerId === ledgerId && jump.nonce !== seen.current ? jump : undefined;
   React.useEffect(() => { seen.current = jump?.nonce; }, [jump]);
   return <Report key={`${ledgerId}:${month}:${jump?.nonce ?? 0}`} initial={target}/>;
+}
+
+function RechargeReport({ledgerId,start,end}:{ledgerId:number;start:string;end:string}) {
+  const {palette:p,hideAmount}=useApp();
+  const nav=useNavigation<Nav>();
+  const [limit,setLimit]=useState(0);
+  const summary=useQuery(()=>topUpSummary(ledgerId,start,end),[ledgerId,start,end]);
+  const list=useQuery(()=>listTransactions({ledgerId,onlyTopUps:true,status:'done',startDate:start,endDate:end,limit}),
+    [ledgerId,start,end,limit],limit>0);
+  if (summary.error) return <Pressable onPress={summary.reload}><Text style={{color:p.warning}}>
+    {tr('充值汇总读取失败，点此重试','Could not load top-ups. Tap to retry.')}</Text></Pressable>;
+  const sums=summary.data;
+  if(!sums?.count)return null;
+  const money=(v:number)=>hideAmount?'••••':formatMoney(v,{symbol:true});
+  return <Card style={{gap:10}}>
+    <SectionHeader title={tr('充值优惠','Top-up savings')+' · '+sums.count}
+      action={limit?tr('收起','Collapse'):tr('查看明细','Details')} onAction={()=>setLimit(limit?0:5)}/>
+    <Text style={{fontSize:24,fontWeight:'700',color:p.primary}}>{money(sums.saved)}</Text>
+    <Text style={{color:p.textSecondary}}>{tr('到账 ','Credit ')+money(sums.credited)+tr('   −   实付 ','   −   Paid ')+money(sums.paid)}</Text>
+    <Text style={{...typography.caption,color:p.textSecondary}}>{tr('充值不计入收支，用卡消费才占预算。','Only purchases count towards spending and budgets.')}</Text>
+    {limit>0&&(list.error?<Pressable onPress={list.reload}><Text style={{color:p.danger}}>{tr('重试','Retry')}</Text></Pressable>:<>
+      {list.data?.map(row=><TxRow key={row.id} tx={row} showDate onPress={r=>nav.navigate('TxDetail',{txId:r.id})}/>)}
+      {sums.count>limit&&<Pressable onPress={()=>setLimit(limit+10)} style={{paddingVertical:9}}>
+        <Text style={{color:p.primary}}>{tr('更多充值','Show more')}</Text></Pressable>}
+    </>)}
+  </Card>;
 }
 
 function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['focus'] }) {
@@ -255,7 +284,7 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
       const y = month.slice(0, 4);
       return Array.from({ length: 12 }, (_, i) => {
         const key = `${y}-${pad2(i + 1)}`;
-        return { key, label: `${i + 1}月`, value: map.get(key) ?? 0 };
+        return { key, label: monthAbbr(i+1), value: map.get(key) ?? 0 };
       });
     }
     // 按日
@@ -277,7 +306,7 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
   const chartW = width - spacing.lg * 2 - spacing.lg * 2;
 
   const periodLabel =
-    period === 'month' ? cnMonth(month) : period === 'prev' ? cnMonth(shiftMonth(month, -1)) : period === 'd30' ? '近 30 天' : `${month.slice(0, 4)} 年`;
+    period === 'month' ? cnMonth(month) : period === 'prev' ? cnMonth(shiftMonth(month, -1)) : period === 'd30' ? tr("近 30 天", "Last 30 days") : tr(`${month.slice(0, 4)} 年`, month.slice(0,4));
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
@@ -291,17 +320,17 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
             setSelectedBar(null);
           }}
           options={[
-            { value: 'expense', label: '支出' },
-            { value: 'income', label: '收入' },
+            { value: 'expense', label: tr("支出", "Expenses") },
+            { value: 'income', label: tr("收入", "Income") },
           ]}
         />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(
             [
-              { v: 'month', l: Number(month.slice(5))+'月' },
-              { v: 'prev', l: Number(shiftMonth(month,-1).slice(5))+'月' },
-              { v: 'd30', l: '近30天' },
-              { v: 'year', l: month.slice(0,4)+'年' },
+              { v: 'month', l: monthAbbr(Number(month.slice(5))) },
+              { v: 'prev', l: monthAbbr(Number(shiftMonth(month,-1).slice(5))) },
+              { v: 'd30', l: tr("近30天", "30 days") },
+              { v: 'year', l: month.slice(0,4)+tr("年", "") },
             ] as const
           ).map((o) => (
             <Pressable
@@ -338,11 +367,11 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
       {reportQ.error ? (
         <Pressable accessibilityRole="button" onPress={reportQ.reload}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ ...typography.body, color: p.primary }}>报表读取失败，点此重试</Text>
+          <Text style={{ ...typography.body, color: p.primary }}>{tr("报表读取失败，点此重试", "Could not load report. Tap to retry.")}</Text>
         </Pressable>
       ) : !report ? (
         <View accessibilityLiveRegion="polite" style={{ padding: 24, gap: 12 }}>
-          <Text style={{ ...typography.caption, color: p.textSecondary }}>正在整理{periodLabel}的账单…</Text>
+          <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr("正在整理", "Loading ")}{periodLabel}{tr("的账单…", "…")}</Text>
           <View style={{ width: '65%', height: 40, backgroundColor: p.skeleton, borderRadius: 8 }} />
           <View style={{ height: 96, backgroundColor: p.skeleton, borderRadius: radius.lg }} />
           <View style={{ height: 188, backgroundColor: p.skeleton, borderRadius: radius.lg }} />
@@ -356,16 +385,16 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
         {/* 概览数字 */}
         <Card>
           <Text style={{ ...typography.caption, color: p.textTertiary }}>
-            {periodLabel} · {kind === 'expense' ? '支出' : '收入'}
+            {periodLabel} · {kind === 'expense' ? tr("支出", "Expenses") : tr("收入", "Income")}
           </Text>
           <MotionAmount value={hideAmount ? '****' : formatMoney(report.summary[kind], { symbol: true })}
             style={{ color:p.text, fontSize:32, marginTop:4, fontWeight:'700', fontVariant:['tabular-nums'] }} />
           <View style={{ flexDirection:'row', flexWrap:'wrap', rowGap:12, marginTop:spacing.md }}>
             {([
-              ['日均', avgPerDay],
-              [kind === 'expense' ? '支出笔数' : '收入笔数', String(count)],
-              [period === 'year' ? '最高月' : '最高日', maxBar.value],
-              ['收支结余', report.summary.net],
+              [tr("日均", "Daily avg."), avgPerDay],
+              [kind === 'expense' ? tr("支出笔数", "Expenses") : tr("收入笔数", "Payments in"), String(count)],
+              [period === 'year' ? tr("最高月", "Peak month") : tr("最高日", "Peak day"), maxBar.value],
+              [tr("收支结余", "Net"), report.summary.net],
             ] as const).map(([label, value]) => (
               <View key={label} style={{ width: '50%', paddingRight: 8 }}>
                 <Text style={{ ...typography.micro, color:p.textSecondary }}>{label}</Text>
@@ -376,16 +405,17 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
           </View>
         </Card>
 
+        {ledgerId!=null&&<RechargeReport key={ledgerId+range.start+range.end} ledgerId={ledgerId} start={range.start} end={range.end}/>}
         {/* 趋势 */}
         <Card>
           <SectionHeader
-            title={period === 'year' ? '月度趋势' : '每日趋势'}
+            title={period === 'year' ? tr("月度趋势", "Monthly trend") : tr("每日趋势", "Daily trend")}
             onAction={closeTrend}
             action={selectedBarValue != null ? `${selectedBar} · ${hideAmount ? '****' : formatMoney(selectedBarValue)}` : undefined}
           />
           <View style={{ marginTop: spacing.md }}>
             {trend.every((t) => t.value === 0) ? (
-              <EmptyState icon="bar-chart-outline" title="这段时间没有记录" />
+              <EmptyState icon="bar-chart-outline" title={tr("这段时间没有记录", "No entries in this period")} />
             ) : (
               <BarChart
                 data={trend}
@@ -414,17 +444,17 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
         }}>
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ ...typography.heading, color: p.text }}>
-                {parent ? (depth === 3 ? '三级构成' : '二级构成') : '分类构成'}
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ ...typography.heading, color: p.text, flexShrink: 1 }}>
+                {parent ? (depth === 3 ? tr("三级构成", "Third level") : tr("二级构成", "Subcategories")) : tr("分类构成", "Categories")}
               </Text>
               {parent || drill ? (
                 <Pressable accessibilityRole="button" onPress={goBack}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}>
                   <Icon name="chevron-back" size={16} color={p.primary} />
-                  <Text style={{ ...typography.caption, color: p.primary }}>返回上一级</Text>
+                  <Text style={{ ...typography.caption, color: p.primary }}>{tr("返回上一级", "Go back")}</Text>
                 </Pressable>
               ) : (
-                <Pressable accessibilityRole="button" accessibilityHint="切换一级或二级分类汇总"
+                <Pressable accessibilityRole="button" accessibilityHint={tr("切换一级或二级分类汇总", "Switch category level")}
                   onPress={() => { setBase(base === 1 ? 2 : 1); goTo(0); }}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12,
@@ -432,7 +462,7 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
                   }}>
                   <Icon name="layers-outline" size={15} color={p.textSecondary} />
                   <Text style={{ ...typography.caption, color: p.textSecondary }}>
-                    {base === 1 ? '一级分类' : '二级分类'}
+                    {base === 1 ? tr("一级分类", "Main") : tr("二级分类", "Sub")}
                   </Text>
                   <Icon name="swap-horizontal" size={14} color={p.textSecondary} />
                 </Pressable>
@@ -442,35 +472,35 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Pressable accessibilityRole="button" onPress={() => goTo(0)}
                   style={{ justifyContent: 'center', minHeight: 40 }}>
-                  <Text style={{ ...typography.caption, color: p.primary }}>全部分类</Text>
+                  <Text style={{ ...typography.caption, color: p.primary }}>{tr("全部分类", "All categories")}</Text>
                 </Pressable>
                 {path.map((item, i) => (
                   <React.Fragment key={item.id}>
                     <Icon name="chevron-forward" size={13} color={p.textTertiary} />
                     <Pressable accessibilityRole="button" onPress={() => goTo(i + 1)}
                       style={{ flexShrink: 1, minHeight: 40, justifyContent: 'center' }}>
-                      <Text numberOfLines={1} style={{ ...typography.caption, color: p.primary }}>{item.name}</Text>
+                      <Text numberOfLines={1} style={{ ...typography.caption, color: p.primary }}>{displayLabel(item.name)}</Text>
                     </Pressable>
                   </React.Fragment>
                 ))}
                 {drill && !selection?.subtree && (
                   <>
                     <Icon name="chevron-forward" size={13} color={p.textTertiary} />
-                    <Text numberOfLines={1} style={{ ...typography.caption, flexShrink: 1, color: p.text }}>{drill.name}</Text>
+                    <Text numberOfLines={1} style={{ ...typography.caption, flexShrink: 1, color: p.text }}>{displayLabel(drill.name)}</Text>
                   </>
                 )}
               </View>
             )}
             {detailRing && childQ.error ? (
               <Pressable onPress={childQ.reload} style={{ paddingVertical: spacing.lg }}>
-                <Text style={{ color: p.primary }}>分类读取失败，点此重试</Text>
+                <Text style={{ color: p.primary }}>{tr("分类读取失败，点此重试", "Could not load categories. Tap to retry.")}</Text>
               </Pressable>
             ) : !current ? (
               <View style={{ minHeight: 320, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: p.textSecondary }}>正在汇总分类…</Text>
+                <Text style={{ color: p.textSecondary }}>{tr("正在汇总分类…", "Grouping entries…")}</Text>
               </View>
             ) : cats.length === 0 ? (
-              <EmptyState icon="pie-chart-outline" title="这段时间没有记录" />
+              <EmptyState icon="pie-chart-outline" title={tr("这段时间没有记录", "No entries in this period")} />
             ) : (
               <View style={{ alignItems: 'center', marginTop: spacing.sm }}>
                 <DonutChart
@@ -485,7 +515,7 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
                   center={
                     <>
                       <Text numberOfLines={1} style={{ ...typography.caption, color: p.textSecondary, maxWidth: 104 }}>
-                        {drill?.name ?? parent?.name ?? '合计'}
+                        {displayLabel(drill?.name ?? parent?.name ?? tr("合计", "Total"))}
                       </Text>
                       <MotionAmount value={hideAmount ? '****' : formatMoney(drill?.amount ?? subtotal)}
                         style={{
@@ -493,7 +523,7 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
                           fontVariant: ['tabular-nums'], marginVertical: 2,
                         }} />
                       <Text style={{ ...typography.micro, color: parent || drill ? p.primary : p.textSecondary }}>
-                        {parent || drill ? '轻触返回' : `${subcount} 笔`}
+                        {parent || drill ? tr("轻触返回", "Go back") : tr(`${subcount} 笔`,`${subcount} ${subcount===1?'entry':'entries'}`)}
                       </Text>
                     </>
                   }
@@ -504,11 +534,11 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
                       <Pressable accessibilityRole="button"
                         onPress={() => { setDrill({ id: parent.id, pages: 1, subtree: true }); focusChart(); }}
                         style={{ minHeight: 44, justifyContent: 'center' }}>
-                        <Text style={{ ...typography.caption, color: p.primary }}>查看全部 {subcount} 笔明细  ›</Text>
+                        <Text style={{ ...typography.caption, color: p.primary }}>{tr("查看全部", "View all")} {subcount} {tr("笔明细  ›", "entries  ›")}</Text>
                       </Pressable>
                     ) : (
                       <Text style={{ ...typography.micro, color: p.textSecondary, marginVertical: spacing.md }}>
-                        轻触圆环或下方分类，查看构成与明细
+                        {tr("轻触圆环或下方分类，查看构成与明细", "Tap the chart or a category to see the entries.")}
                       </Text>
                     )}
                     <View style={{ width: '100%' }}>
@@ -529,11 +559,11 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
               paddingHorizontal: spacing.lg, paddingTop: spacing.sm,
             }}>
               <Text numberOfLines={1} style={{ ...typography.heading, color: p.text, flex: 1 }}>
-                {drill.name} · {drill.count} 笔
+                {displayLabel(drill.name)} · {drill.count} {tr("笔", "entries")}
               </Text>
               <Pressable accessibilityRole="button" onPress={goBack}
                 style={{ minHeight: 44, justifyContent: 'center' }}>
-                <Text style={{ ...typography.caption, color: p.primary }}>收起</Text>
+                <Text style={{ ...typography.caption, color: p.primary }}>{tr("收起", "Hide")}</Text>
               </Pressable>
             </View>
             {Array.from({ length: shownPages }, (_, page) => (
@@ -548,7 +578,7 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
             {shownPages * PAGE_SIZE < drill.count && (
               <Pressable accessibilityRole="button" onPress={() => setDrill({ ...selection, pages: shownPages + 1 })}
                 style={{ padding: spacing.lg, alignItems: 'center' }}>
-                <Text style={{ color: p.primary }}>再看 {Math.min(PAGE_SIZE, drill.count - shownPages * PAGE_SIZE)} 笔</Text>
+                <Text style={{ color: p.primary }}>{tr("再看", "Show")} {Math.min(PAGE_SIZE, drill.count - shownPages * PAGE_SIZE)} {tr("笔", "entries")}</Text>
               </Pressable>
             )}
           </Card>
@@ -556,11 +586,11 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
 
         {/* 标签 */}
         <Card>
-          <SectionHeader title="标签统计" />
+          <SectionHeader title={tr("标签统计", "Tags")} />
           <View style={{ marginTop: spacing.md, gap: 10 }}>
             {report.tags.length === 0 ? (
               <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                还没有打标签的记录。记账时加上「报销」「出差」这类标签，可以跨分类统计。
+                {tr("还没有打标签的记录。记账时加上「报销」「出差」这类标签，可以跨分类统计。", "Add tags like “business trip” to compare entries across categories.")}
               </Text>
             ) : (
               report.tags.map((t) => (
@@ -570,7 +600,7 @@ function Report({ initial }: { initial?: NonNullable<TabParamList['Stats']>['foc
                 >
                   <IconCircle name="pricetag" color={p.primary} size={30} iconSize={14} />
                   <Text style={{ ...typography.body, color: p.text, flex: 1 }}>#{t.tag}</Text>
-                  <Text style={{ ...typography.caption, color: p.textTertiary }}>{t.count} 笔</Text>
+                  <Text style={{ ...typography.caption, color: p.textTertiary }}>{t.count} {tr("笔", "entries")}</Text>
                   <Money cents={t.amount} type="plain" size={15} />
                 </View>
               ))

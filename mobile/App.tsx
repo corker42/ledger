@@ -1,4 +1,5 @@
 import { WidgetEntry } from './src/components/WidgetEntry';
+import { TopUpResultProvider } from './src/components/TopUpResult';
 import React from 'react';
 import { ActivityIndicator, Modal, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -7,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider, useApp } from './src/store/AppContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import LockScreen, { useLockGate } from './src/pages/LockScreen';
+import { t } from './src/i18n';
 
 function Root() {
   const { ready, bootError, isDark, palette } = useApp();
@@ -15,7 +17,7 @@ function Root() {
   if (bootError) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', marginBottom: 8 }}>启动失败</Text>
+        <Text style={{ fontSize: 16, fontWeight: '600', marginBottom: 8 }}>{t('启动失败','Could not start AskLedger')}</Text>
         <Text style={{ fontSize: 13, opacity: 0.7, textAlign: 'center' }}>{bootError}</Text>
       </View>
     );
@@ -51,8 +53,10 @@ function Root() {
       <View style={{flex:1}} pointerEvents={locked ? 'none' : 'auto'}
         accessibilityElementsHidden={locked} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
         <NavigationContainer theme={navTheme}>
-          <AppNavigator />
-          <WidgetEntry canConsume={canConsumeQuick}/>
+          <TopUpResultProvider>
+            <AppNavigator />
+            <WidgetEntry canConsume={canConsumeQuick}/>
+          </TopUpResultProvider>
         </NavigationContainer>
       </View>
       {locked && <Modal visible transparent={false} animationType="none" presentationStyle="fullScreen"

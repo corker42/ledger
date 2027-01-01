@@ -36,6 +36,7 @@ function load(file, mocks = {}) {
   new Function('require', 'exports', outputText)(id => {
     if (id in mocks) return mocks[id];
     if (id === '../db') return { getDb: async () => adapter };
+    if (id === '../i18n') return load('i18n.ts');
     if (id === '../utils/format') return load('utils/format.ts');
     if (id === 'date-fns') return require(id);
     throw Error('Unexpected import ' + id);

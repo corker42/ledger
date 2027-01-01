@@ -12,7 +12,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { usePalette } from '../store/AppContext';
+import { useMotion } from '../hooks/useMotion';
 import HomeScreen from '../pages/HomeScreen';
+import ExploreScreen from '../pages/ExploreScreen';
 import TransactionsScreen from '../pages/TransactionsScreen';
 import StatsScreen from '../pages/StatsScreen';
 import AssetsScreen from '../pages/AssetsScreen';
@@ -31,9 +33,10 @@ const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function Tabs() {
-  return <Tab.Navigator tabBar={props=><TabStrip {...props}/>} screenOptions={{headerShown:false}}>
+  return <Tab.Navigator initialRouteName="Home" tabBar={props=><TabStrip {...props}/>} screenOptions={{headerShown:false}}>
     <Tab.Screen name="Home" component={HomeScreen}/>
     <Tab.Screen name="Transactions" component={TransactionsScreen}/>
+    <Tab.Screen name="Explore" component={ExploreScreen}/>
     <Tab.Screen name="Stats" component={StatsScreen}/>
     <Tab.Screen name="Settings" component={SettingsScreen}/>
   </Tab.Navigator>;
@@ -41,6 +44,7 @@ function Tabs() {
 
 export default function AppNavigator() {
   const p = usePalette();
+  const motion = useMotion();
   return (
     <SafeAreaView style={{flex:1, backgroundColor:p.bg}}>
     <Stack.Navigator
@@ -51,6 +55,10 @@ export default function AppNavigator() {
       }}
     >
       <Stack.Screen name="Tabs" component={Tabs} />
+      <Stack.Screen name="DayDesk" getComponent={()=>require('../pages/DayScreen').default}
+        options={{animation:motion?'slide_from_right':'none'}}/>
+      <Stack.Screen name="UseBook" getComponent={()=>require('../pages/UseScreen').default}
+        options={{animation:motion?'slide_from_right':'none'}}/>
       <Stack.Screen name="TxDetail" component={TxDetailScreen} />
       <Stack.Screen name="AccountDetail" component={AccountDetailScreen} />
       <Stack.Screen name="Plans" component={PlansScreen} />

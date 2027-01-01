@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 // 附件照片条：缩略图网格 + 添加/删除 + 大图预览
 import React, { useState } from 'react';
 import * as Sharing from 'expo-sharing';
@@ -36,8 +37,8 @@ export function AttachmentStrip({
             onPress={async ()=>{
               if(!n.endsWith('.pdf')){setPreview(n);return;}
               try{
-                await Sharing.shareAsync(attachmentUri(n),{mimeType:'application/pdf',dialogTitle:'选择应用处理发票'});
-              }catch{Alert.alert('无法打开附件','请确认发票文件仍保存在本机');}
+                await Sharing.shareAsync(attachmentUri(n),{mimeType:'application/pdf',dialogTitle:tr('选择应用处理发票', 'Open invoice with')});
+              }catch{Alert.alert(tr('无法打开附件', 'Could not open attachment'),tr('请确认发票文件仍保存在本机', 'Check that the invoice is still on this device.'));}
             }}
             style={({ pressed }) => ({
               width: THUMB,
@@ -50,7 +51,7 @@ export function AttachmentStrip({
           >
             {n.endsWith('.pdf')?<View style={{flex:1,alignItems:'center',justifyContent:'center',gap:5}}>
               <Icon name="document-text" color={p.primary} size={31}/>
-              <Text style={{fontSize:11,color:p.text}}>PDF 发票</Text>
+              <Text style={{fontSize:11,color:p.text}}>{tr('PDF 发票', 'PDF invoice')}</Text>
             </View>:<Image
               source={{ uri: attachmentUri(n) }}
               style={{ width: '100%', height: '100%' }}
@@ -96,7 +97,7 @@ export function AttachmentStrip({
             })}
           >
             <Icon name="camera-outline" size={22} color={p.textTertiary} />
-            <Text style={{ ...typography.micro, color: p.textTertiary }}>添加</Text>
+            <Text style={{ ...typography.micro, color: p.textTertiary }}>{tr('添加', 'Add')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -181,14 +182,14 @@ export function AttachmentSourcePicker({
         <View style={{ alignItems: 'center', paddingVertical: 12 }}>
           <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: p.border }} />
         </View>
-        {item('camera-outline', '拍照或拍小票', 'camera')}
-        {item('document-text-outline', '添加 PDF 电子发票', 'pdf')}
-        {item('images-outline', '从相册选择', 'library')}
+        {item('camera-outline', tr('拍照或拍小票', 'Take a photo'), 'camera')}
+        {item('document-text-outline', tr('添加 PDF 电子发票', 'Attach a PDF invoice'), 'pdf')}
+        {item('images-outline', tr('从相册选择', 'Choose a photo'), 'library')}
         <Pressable
           onPress={onClose}
           style={{ alignItems: 'center', paddingVertical: 16, marginTop: 4 }}
         >
-          <Text style={{ ...typography.body, color: p.textTertiary }}>取消</Text>
+          <Text style={{ ...typography.body, color: p.textTertiary }}>{tr('取消', 'Cancel')}</Text>
         </Pressable>
       </View>
     </Modal>

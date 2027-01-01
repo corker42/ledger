@@ -67,7 +67,9 @@ export async function deleteLedger(id: number): Promise<void> {
   await db.withTransactionAsync(async () => {
     const counters = await db.getAllAsync<{ other_id: number }>(
       'SELECT other_id FROM bill_plans WHERE ledger_id=? AND other_id IS NOT NULL', [id]);
+    await db.runAsync("DELETE FROM settings WHERE key IN (SELECT 'day_uses:'||id FROM transactions WHERE ledger_id=?)",[id]);
     await db.runAsync('DELETE FROM transactions WHERE ledger_id = ?', [id]);
+    await db.runAsync('DELETE FROM settings WHERE key=?',[`day_passes:${id}`]);
     await db.runAsync('DELETE FROM recurring_rules WHERE ledger_id = ?', [id]);
     await db.runAsync('DELETE FROM ledgers WHERE id = ?', [id]);
     for (const { other_id } of counters) {
@@ -98,6 +100,17 @@ export async function mergeLedger(fromId: number, toId: number): Promise<void> {
     );
     await db.runAsync('UPDATE transactions SET ledger_id = ? WHERE ledger_id = ?', [toId, fromId]);
     await db.runAsync('UPDATE recurring_rules SET ledger_id = ? WHERE ledger_id = ?', [toId, fromId]);
+    // An entry might previously have moved between the two ledgers with a pass in each.
+    const sourceKey='day_passes:'+fromId, destinationKey='day_passes:'+toId;
+    const source=await db.getFirstAsync<{value:string}>('SELECT value FROM settings WHERE key=?',[sourceKey]);
+    if (source) {
+      const dest=await db.getFirstAsync<{value:string}>('SELECT value FROM settings WHERE key=?',[destinationKey]);
+      const left:unknown=JSON.parse(dest?.value??'[]'), right:unknown=JSON.parse(source.value);
+      if (!Array.isArray(left)||!Array.isArray(right)) throw new Error('day_passes_invalid');
+      await db.runAsync('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
+        [destinationKey,JSON.stringify([...new Map([...left,...right].map(ticket=>[JSON.stringify(ticket),ticket])).values()])]);
+      await db.runAsync('DELETE FROM settings WHERE key=?',[sourceKey]);
+    }
     await db.runAsync('DELETE FROM ledgers WHERE id = ?', [fromId]);
   });
 }

@@ -1,3 +1,5 @@
+import { t as tr, label as displayLabel } from '../i18n';
+import { sampleText } from '../utils/sampleText';
 // 交易列表行 + 按日分组的虚拟化列表
 import React, { useCallback } from 'react';
 import { useMotion } from '../hooks/useMotion';
@@ -43,16 +45,16 @@ function TxRowInner({
   const changed = useChangedTxId() === tx.id;
   const isTransfer = tx.type === 'transfer';
   const third = tx.parent_category_id != null && tx.root_category_id !== tx.parent_category_id;
-  const title = isTransfer
-    ? `${tx.account_name ?? '未指定'} → ${tx.to_account_name ?? '未指定'}`
-    : third ? tx.parent_category_name + ' · ' + tx.category_name : tx.category_name ?? '未分类';
+  const title = tx.credited!=null ? tr('充值 · ','Top up · ')+displayLabel(tx.to_account_name??'') : isTransfer
+    ? `${displayLabel(tx.account_name ?? tr("未指定", "Not set"))} → ${displayLabel(tx.to_account_name ?? tr("未指定", "Not set"))}`
+    : third ? displayLabel(tx.parent_category_name ?? '') + ' · ' + displayLabel(tx.category_name ?? '') : displayLabel(tx.category_name ?? tr("未分类", "Uncategorized"));
   const sub = [
     showDate ? relativeDay(tx.date) : null,
-    !tx.account_name && !isTransfer && tx.parent_category_id ? tx.root_category_name : null,
-    !isTransfer && tx.account_name ? tx.account_name : null,
+    !tx.account_name && !isTransfer && tx.parent_category_id ? displayLabel(tx.root_category_name ?? '') : null,
+    !isTransfer && tx.account_name ? displayLabel(tx.account_name) : null,
     tx.time?.slice(0,5) || null,
-    tx.place || null,
-    tx.note || null,
+    sampleText(tx, tx.place ?? '') || null,
+    sampleText(tx, tx.note ?? '') || null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -89,7 +91,7 @@ function TxRowInner({
                 backgroundColor: p.warningSoft,
               }}
             >
-              <Text style={{ ...typography.micro, color: p.warning }}>待确认</Text>
+              <Text style={{ ...typography.micro, color: p.warning }}>{tr("待确认", "Pending")}</Text>
             </View>
           ) : null}
           {tx.attachments && tx.attachments!=='[]'? <Icon name="attach" size={15} color={p.primary}/> :null}
@@ -113,12 +115,19 @@ function TxRowInner({
                   backgroundColor: p.primarySoft,
                 }}
               >
-                <Text numberOfLines={1} style={{ ...typography.micro, color: p.primary }}>#{t}</Text>
+                <Text numberOfLines={1} style={{ ...typography.micro, color: p.primary }}>#{sampleText(tx,t)}</Text>
               </View>
             ))}
           </View>
         ) : null}
       </View>
+      <View style={{alignItems:'flex-end',maxWidth:'49%',gap:2}}>
+      {tx.credited!=null&&<View style={{flexDirection:'row',alignItems:'center',gap:4}}>
+        <Text style={{...typography.micro,color:p.textSecondary}}>{tr('到账','Credit')}</Text>
+        <Money cents={tx.credited} type="plain" size={14}/>
+      </View>}
+      <View style={{flexDirection:'row',alignItems:'center',gap:4}}>
+      {tx.credited!=null&&<Text style={{...typography.micro,color:p.textSecondary}}>{tr('实付','Paid')}</Text>}
       <Money
         cents={tx.amount}
         type={tx.type}
@@ -126,6 +135,8 @@ function TxRowInner({
         size={16}
         style={{ fontWeight: '600' }}
       />
+      </View>
+      </View>
       </View>
     </TxSwipe>
   );
@@ -141,7 +152,7 @@ export function PageFooter({ page }: { page: Pages }) {
   const p = usePalette();
   if (page.error) return (
     <Pressable accessibilityRole="button" onPress={page.retry} style={{ padding: 16, alignItems: 'center' }}>
-      <Text style={{ color: p.primary }}>读取账单失败，点此重试</Text>
+      <Text style={{ color: p.primary }}>{tr("读取账单失败，点此重试", "Could not load entries. Tap to retry.")}</Text>
     </Pressable>
   );
   if (page.loading || page.hasMore) return <ActivityIndicator color={p.primary} style={{ margin: 16 }}/>;
@@ -173,9 +184,9 @@ export function TxDayList({
     const day=totals[item.date];
     return <View>
       {first&&!calendar?<View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingHorizontal:16,paddingTop:16,paddingBottom:6}}>
-        <Text style={{...typography.caption,color:p.textSecondary}}>{showYear ? item.date.slice(0,4)+'年' : ''}{cnDateWithWeek(item.date)}</Text>
+        <Text style={{...typography.caption,color:p.textSecondary}}>{showYear ? item.date.slice(0,4)+tr("年", " ") : ''}{cnDateWithWeek(item.date)}</Text>
         {day&&!hideAmount?<Text numberOfLines={1} style={{flexShrink:1,...typography.micro,color:p.textTertiary}}>
-          {day.income>0?'收 '+formatMoney(day.income)+'  ':''}{day.expense>0?'支 '+formatMoney(day.expense):''}
+          {day.income>0?tr("收 ", "In ")+formatMoney(day.income)+'  ':''}{day.expense>0?tr("支 ", "Out ")+formatMoney(day.expense):''}
         </Text>:null}
       </View>:null}
       <View style={{backgroundColor:p.card,marginHorizontal:12,overflow:'hidden',

@@ -1,3 +1,5 @@
+import { t, label } from '../i18n';
+import { companionLabel } from '../utils/companionLabels';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -97,9 +99,9 @@ export function Companion({ size, saved, suspended, budgetMet }: CompanionProps)
 
   return <Pressable
     accessibilityRole="button"
-    accessibilityLabel={badge ? name+' · '+badge.title : name}
-    accessibilityHint="点一下打招呼，横向抚摸或长按抱一抱"
-    accessibilityActions={[{ name: 'stroke', label: '摸一摸' }, { name: 'hold', label: '抱一抱' }]}
+    accessibilityLabel={badge ? label(name)+' · '+companionLabel(badge.title) : label(name)}
+    accessibilityHint={t('点一下打招呼，横向抚摸或长按抱一抱','Tap to say hello, swipe sideways to pet, or hold to hug.')}
+    accessibilityActions={[{ name: 'stroke', label: t('摸一摸','Pet') }, { name: 'hold', label: t('抱一抱','Hug') }]}
     onAccessibilityAction={({ nativeEvent }) => {
       if (nativeEvent.actionName === 'stroke' || nativeEvent.actionName === 'hold') respond(nativeEvent.actionName);
     }}
@@ -143,7 +145,7 @@ export function Companion({ size, saved, suspended, budgetMet }: CompanionProps)
         <Icon size={14} color={p.primary} name={message.action === 'saved' ? 'checkmark-circle' :
           message.action === 'hold' || message.action === 'stroke' ? 'heart' : 'sparkles'}/>
         <Text style={{ flexShrink: 1, color: p.text, fontSize: 12, fontWeight: '600' }}
-          numberOfLines={1} adjustsFontSizeToFit>{message.text}</Text>
+          numberOfLines={1} adjustsFontSizeToFit>{companionLabel(message.text)}</Text>
       </View>}
     </View>
   </Pressable>;

@@ -10,11 +10,12 @@ import { photoCoordinates } from './capture';
 import { Directory, File, Paths, FileMode } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
-const DIR_NAME = 'attachments';
+import {bookCurrency} from '../i18n';
+const attachmentFolder = () => bookCurrency()==='CNY'?'attachments':'attachments-'+bookCurrency();
 
 /** 沙盒里的附件目录（惰性创建） */
 function dir(): Directory {
-  const d = new Directory(Paths.document, DIR_NAME);
+  const d = new Directory(Paths.document, attachmentFolder());
   if (!d.exists) d.create({ intermediates: true });
   return d;
 }

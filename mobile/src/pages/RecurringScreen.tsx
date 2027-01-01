@@ -1,3 +1,5 @@
+import {currencyLabel} from '../i18n';
+import { t as tr, label as displayName } from '../i18n';
 import { CategoryPathPicker } from '../components/CategoryPathPicker';
 // 周期记账：规则列表、创建、预览下次日期、立即补记
 import React, { useState } from 'react';
@@ -37,23 +39,22 @@ import type { RecurringRuleView, TxType } from '../db/types';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Freq = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
-const FREQ_LABEL: Record<Freq, string> = {
-  daily: '每天',
-  weekly: '每周',
-  monthly: '每月',
-  yearly: '每年',
-};
-const WEEK_OPTS = [
-  { v: 1, l: '一' },
-  { v: 2, l: '二' },
-  { v: 3, l: '三' },
-  { v: 4, l: '四' },
-  { v: 5, l: '五' },
-  { v: 6, l: '六' },
-  { v: 0, l: '日' },
-];
-
 export default function RecurringScreen() {
+  const FREQ_LABEL: Record<Freq, string> = {
+    daily: tr('每天', 'Daily'),
+    weekly: tr('每周', 'Weekly'),
+    monthly: tr('每月', 'Monthly'),
+    yearly: tr('每年', 'Yearly'),
+  };
+  const WEEK_OPTS = [
+    { v: 1, l: tr('一', 'Mo') },
+    { v: 2, l: tr('二', 'Tu') },
+    { v: 3, l: tr('三', 'We') },
+    { v: 4, l: tr('四', 'Th') },
+    { v: 5, l: tr('五', 'Fr') },
+    { v: 6, l: tr('六', 'Sa') },
+    { v: 0, l: tr('日', 'Su') },
+  ];
   const p = usePalette();
   const nav = useNavigation<Nav>();
   const { ledgerId, refresh } = useApp();
@@ -95,11 +96,11 @@ export default function RecurringScreen() {
   const save = async () => {
     const cents = yuanToCents(amount);
     if (cents <= 0) {
-      Alert.alert('请输入金额');
+      Alert.alert(tr('请输入金额', 'Enter an amount'));
       return;
     }
     if (!ledgerId) {
-      Alert.alert('请先选择账本');
+      Alert.alert(tr('请先选择账本', 'Choose a ledger'));
       return;
     }
     const input: RecurringInput = {
@@ -125,8 +126,8 @@ export default function RecurringScreen() {
     const res = await runDueRecurring();
     refresh();
     Alert.alert(
-      res.generated > 0 ? `已生成 ${res.generated} 笔` : '没有到期的周期账单',
-      res.rules.map((r) => `${r.title} × ${r.count}`).join('\n'),
+      res.generated > 0 ? tr(`已生成 ${res.generated} 笔`, res.generated + ' entries added') : tr('没有到期的周期账单', 'No entries due'),
+      res.rules.map((r) => `${r.title==='周期账单'?tr(r.title,'Recurring entry'):r.title} × ${r.count}`).join('\n'),
     );
   };
 
@@ -144,7 +145,7 @@ export default function RecurringScreen() {
         <Pressable onPress={() => nav.goBack()} hitSlop={10} style={{ padding: 6 }}>
           <Icon name="chevron-back" size={24} color={p.text} />
         </Pressable>
-        <Text style={{ ...typography.heading, color: p.text }}>周期记账</Text>
+        <Text style={{ ...typography.heading, color: p.text }}>{tr('周期记账', 'Recurring')}</Text>
         <Pressable onPress={openCreate} hitSlop={10} style={{ padding: 6 }}>
           <Icon name="add" size={24} color={p.primary} />
         </Pressable>
@@ -152,15 +153,15 @@ export default function RecurringScreen() {
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40, gap: spacing.md }}>
         <Text style={{ ...typography.caption, color: p.textTertiary }}>
-          房租、订阅、工资这类固定收支设一次，之后每天打开应用会自动补齐到今天。月末规则会自动落到当月最后一天。
+          {tr('房租、订阅、工资这类固定收支设一次，之后每天打开应用会自动补齐到今天。月末规则会自动落到当月最后一天。', 'Set up rent, subscriptions or salary once. When you open the app, due entries are added through today. Dates past month-end use the last day.')}
         </Text>
 
         {rules.length === 0 ? (
           <EmptyState
             icon="repeat"
-            title="还没有周期账单"
-            desc="比如「每月 1 号房租 3000」"
-            action="新建"
+            title={tr('还没有周期账单', 'No recurring entries')}
+            desc={tr('比如「每月 1 号房租 3000」', 'Try rent on the first day of every month.')}
+            action={tr('新建', 'Create')}
             onAction={openCreate}
           />
         ) : (
@@ -175,12 +176,12 @@ export default function RecurringScreen() {
                     size={40}
                   />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ ...typography.bodyStrong, color: p.text }}>{r.title}</Text>
+                    <Text style={{ ...typography.bodyStrong, color: p.text }}>{r.title==='周期账单'?tr(r.title,'Recurring entry'):r.title}</Text>
                     <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 2 }}>
                       {FREQ_LABEL[r.freq as Freq]}
-                      {r.interval > 1 ? ` · 每 ${r.interval} 期` : ''}
-                      {r.freq === 'monthly' && r.bymonthday ? ` · ${r.bymonthday} 号` : ''}
-                      {r.freq === 'weekly' && r.byday ? ` · 周${r.byday.split(',').map((d) => WEEK_OPTS.find((w) => w.v === Number(d))?.l).join('')}` : ''}
+                      {r.interval > 1 ? tr(` · 每 ${r.interval} 期`, ' · every ' + r.interval + ' periods') : ''}
+                      {r.freq === 'monthly' && r.bymonthday ? tr(` · ${r.bymonthday} 号`, ' · day ' + r.bymonthday) : ''}
+                      {r.freq === 'weekly' && r.byday ? ` · ${tr('周','')}${r.byday.split(',').map((d) => WEEK_OPTS.find((w) => w.v === Number(d))?.l).join(tr('', ', '))}` : ''}
                     </Text>
                   </View>
                   <Money cents={r.amount} type={r.type} showSign size={17} />
@@ -188,19 +189,19 @@ export default function RecurringScreen() {
 
                 <View style={{ marginTop: spacing.md, gap: 4 }}>
                   <Text style={{ ...typography.micro, color: p.textTertiary }}>
-                    {r.enabled ? '下次' : '已停用'}：{preview[0] ? cnDate(preview[0]) : '-'}
-                    {preview.length > 1 ? ` · 之后 ${preview.slice(1).map(cnDate).join('、')}` : ''}
+                    {r.enabled ? tr('下次', 'Next') : tr('已停用', 'Paused')}{tr('：',' · ')}{preview[0] ? tr(cnDate(preview[0]), preview[0]) : '-'}
+                    {preview.length > 1 ? tr(` · 之后 ${preview.slice(1).map(cnDate).join('、')}`, ' · then ' + preview.slice(1).join(', ')) : ''}
                   </Text>
                   <Text style={{ ...typography.micro, color: p.textTertiary }}>
-                    已生成 {r.generated_count} 笔
-                    {r.count_limit ? ` / 上限 ${r.count_limit}` : ''}
-                    {r.end_date ? ` · 截止 ${r.end_date}` : ''}
+                    {tr('已生成', 'Recorded')} {r.generated_count} {tr('笔', 'entries')}
+                    {r.count_limit ? tr(` / 上限 ${r.count_limit}`, ' / limit ' + r.count_limit) : ''}
+                    {r.end_date ? tr(` · 截止 ${r.end_date}`, ' · until ' + r.end_date) : ''}
                   </Text>
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: spacing.md }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.md }}>
                   <Chip
-                    label={r.enabled ? '停用' : '启用'}
+                    label={r.enabled ? tr('停用', 'Pause') : tr('启用', 'Resume')}
                     icon={r.enabled ? 'pause-outline' : 'play-outline'}
                     onPress={async () => {
                       await toggleRule(r.id, !r.enabled);
@@ -208,13 +209,13 @@ export default function RecurringScreen() {
                     }}
                   />
                   <Chip
-                    label="删除"
+                    label={tr('删除', 'Delete')}
                     icon="trash-outline"
                     onPress={() =>
-                      Alert.alert('删除规则', '已经生成的流水会保留。', [
-                        { text: '取消', style: 'cancel' },
+                      Alert.alert(tr('删除规则', 'Delete rule?'), tr('已经生成的流水会保留。', 'Existing entries will be kept.'), [
+                        { text: tr('取消', 'Cancel'), style: 'cancel' },
                         {
-                          text: '删除',
+                          text: tr('删除', 'Delete'),
                           style: 'destructive',
                           onPress: async () => {
                             await deleteRule(r.id);
@@ -231,45 +232,45 @@ export default function RecurringScreen() {
         )}
 
         {rules.length > 0 ? (
-          <Button title="立即补齐到期账单" variant="soft" icon="flash-outline" onPress={runNow} />
+          <Button title={tr('立即补齐到期账单', 'Add due entries now')} variant="soft" icon="flash-outline" onPress={runNow} />
         ) : null}
       </ScrollView>
 
-      <Sheet visible={editOpen} onClose={() => setEditOpen(false)} title="新建周期账单">
+      <Sheet visible={editOpen} onClose={() => setEditOpen(false)} title={tr('新建周期账单', 'New recurring entry')}>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 12 }}>
           <Segmented<TxType>
             value={type}
             onChange={next => { setType(next); setCategoryId(null); }}
             options={[
-              { value: 'expense', label: '支出' },
-              { value: 'income', label: '收入' },
+              { value: 'expense', label: tr('支出', 'Expense') },
+              { value: 'income', label: tr('收入', 'Income') },
             ]}
           />
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>名称</Text>
-            <Input value={title} onChangeText={setTitle} placeholder="例如：房租" autoFocus />
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('名称', 'Name')}</Text>
+            <Input value={title} onChangeText={setTitle} placeholder={tr('例如：房租', 'e.g. Rent')} autoFocus />
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>金额（元）</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{currencyLabel('金额（元）', 'Amount (CNY)')}</Text>
             <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>分类</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('分类', 'Category')}</Text>
             <CategoryPathPicker categories={(catQ.data ?? []).filter(c => c.type === type)} value={categoryId}
-              resetLabel="未分类" onChange={setCategoryId} />
+              resetLabel={tr('未分类', 'Uncategorized')} onChange={setCategoryId} />
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>账户</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('账户', 'Account')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {(accQ.data ?? []).map((a) => (
                   <Chip
                     key={a.id}
-                    label={a.name}
+                    label={displayName(a.name)}
                     icon={a.icon}
                     active={accountId === a.id}
                     onPress={() => setAccountId(a.id)}
@@ -280,8 +281,8 @@ export default function RecurringScreen() {
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>频率</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('频率', 'Frequency')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {(['daily', 'weekly', 'monthly', 'yearly'] as Freq[]).map((f) => (
                 <Chip key={f} label={FREQ_LABEL[f]} active={freq === f} onPress={() => setFreq(f)} />
               ))}
@@ -290,13 +291,13 @@ export default function RecurringScreen() {
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ ...typography.caption, color: p.textSecondary }}>间隔（每 N 期）</Text>
+              <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('间隔（每 N 期）', 'Every N periods')}</Text>
               <Input value={interval} onChangeText={setInterval} keyboardType="numeric" />
             </View>
             {freq === 'monthly' ? (
               <View style={{ flex: 1, gap: 6 }}>
                 <Text style={{ ...typography.caption, color: p.textSecondary }}>
-                  每月几号（留空=按起始日）
+                  {tr('每月几号（留空=按起始日）', 'Day (defaults to start day)')}
                 </Text>
                 <Input
                   value={bymonthday}
@@ -310,7 +311,7 @@ export default function RecurringScreen() {
 
           {freq === 'weekly' ? (
             <View style={{ gap: 8 }}>
-              <Text style={{ ...typography.caption, color: p.textSecondary }}>星期几</Text>
+              <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('星期几', 'Weekdays')}</Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 {WEEK_OPTS.map((w) => (
                   <Pressable
@@ -345,16 +346,16 @@ export default function RecurringScreen() {
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ ...typography.caption, color: p.textSecondary }}>起始日期</Text>
+              <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('起始日期', 'Start date')}</Text>
               <Input value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" />
             </View>
             <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ ...typography.caption, color: p.textSecondary }}>截止（可空）</Text>
+              <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('截止（可空）', 'End (optional)')}</Text>
               <Input value={endDate} onChangeText={setEndDate} placeholder="YYYY-MM-DD" />
             </View>
           </View>
 
-          <Button title="保存" onPress={save} />
+          <Button title={tr('保存', 'Save')} onPress={save} />
         </View>
       </Sheet>
     </View>

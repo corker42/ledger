@@ -1,0 +1,7 @@
+# This workspace also stores old exports, local test data and an unrelated web prototype.
+/*
+!/.gitignore
+!/.gitattributes
+!/AGENTS.md
+!/README.md
+!/mobile/

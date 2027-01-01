@@ -1,5 +1,15 @@
+import { t as tr, label as displayName } from '../i18n';
 import { finishWish } from '../repo/wishes';
 import { MotionAmount } from './MotionAmount';
+import { TopUpAmounts } from './TopUp';
+import { useTopUpResult } from './TopUpResult';
+import { postTopUp, SimilarTopUp } from '../repo/topups';
+import { parseCents, topUpMath, decimal } from '../utils/money';
+import {bookCurrency,currencySign,currencyLabel} from '../i18n';
+import {readFx,currencies,type Conversion} from '../utils/exchange';
+import {moneyUnits} from '../utils/importer';
+import {ExchangeSheet,FxSummary} from './ExchangeSheet';
+import { enterAmountKey } from './txActionsModel';
 // 记一笔：全屏面板 + 自带数字键盘。目标是 3 次点击内完成一笔记账。
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -14,7 +24,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useApp, usePalette } from '../store/AppContext';
 import { radius, spacing, typography } from '../theme/tokens';
@@ -35,12 +45,17 @@ import type { CategoryNode, TxType, TxView } from '../db/types';
 import { cnDateWithWeek, todayStr, addDaysStr, nowTimeStr, yuanToCents } from '../utils/format';
 import { CATEGORY_COLORS } from '../db/seed';
 
+const suggestedTags = ['报销', '出差', '必要', '冲动', '固定支出', 'AA'];
+
 export interface AddTxPreset {
   wishId?: number;
   type?: TxType;
   category_id?: number | null;
   parent_id?: number | null;
   amount?: number; // 分
+  credited?: number;
+  fx_json?: string;
+  fromPractice?: boolean;
   note?: string;
   date?: string;
   account_id?: number | null;
@@ -73,6 +88,16 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
 
   const [type, setType] = useState<TxType>('expense');
   const [amountText, setAmountText] = useState('');
+  const showTopUp = useTopUpResult();
+  const [topUp,setTopUp] = useState(false);
+  const [fxJson,setFxJson]=useState<string|null>(null);
+  const [converting,setConverting]=useState<boolean|Conversion>(false);
+  const [creditText,setCreditText] = useState('');
+  const [creditFocus,setCreditFocus] = useState(false);
+  const [newCard,setNewCard] = useState(false);
+  const [cardName,setCardName] = useState('');
+  const [choosingTo,setChoosingTo] = useState(false);
+  const [replaceField,setReplaceField] = useState(false);
   const [expr, setExpr] = useState<string>(''); // 已累加的部分
   const [op, setOp] = useState<'+' | '-' | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
@@ -84,6 +109,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   const [time,setTime]=useState('');
   const [detail,setDetail]=useState(false);
   const [typing,setTyping]=useState(false);
+  const safe=useSafeAreaInsets();
   const {height: screen} = useWindowDimensions();
   const [noteInset,setNoteInset]=useState(0);
   const noteFocused=useRef(false);
@@ -108,6 +134,10 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   const raw = receipt.text ?? '';
   const parsed = useMemo(() => receipt.fromImage ? paymentDraft(raw, 'image') : draftFromText(raw),
     [raw, receipt.fromImage]);
+  const units = useMemo(() => moneyUnits(raw), [raw]);
+  const singleUnit = units.length===1 ? currencies.find(unit=>unit===units[0]) : undefined;
+  const unclearUnit = units.length>0 && !singleUnit;
+  const foreign = singleUnit && singleUnit!==bookCurrency() ? singleUnit : null;
   const closeReceipt = () => {
     setPaste(false);
     setReceipt({text:'', fromImage:false});
@@ -160,7 +190,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       setTrees({ expense: exp, income: inc });
       setAccounts(accs);
       setTreesReady(true);
-    })().catch(() => { if (!cancelled) setError('分类或账户加载失败，请重新打开记账页'); });
+    })().catch(() => { if (!cancelled) setError(tr('分类或账户加载失败，请重新打开记账页', 'Could not load categories or accounts. Reopen this form.')); });
     return () => {
       cancelled = true;
     };
@@ -172,7 +202,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
     let cancelled = false;
     recentTemplates(ledgerId, 6)
       .then(rows => { if (!cancelled) setTemplates(rows); })
-      .catch(() => { if (!cancelled) setError('暂时无法加载常用账单，可继续手动记账'); });
+      .catch(() => { if (!cancelled) setError(tr('暂时无法加载常用账单，可继续手动记账', 'Recent entries are unavailable. You can still enter one manually.')); });
     return () => { cancelled = true; };
   }, [visible, ledgerId, edit]);
 
@@ -180,6 +210,16 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
     if (!visible) return;
     const ed = editRef.current;
     const ps = presetRef.current;
+    const credit = ed ? ed.credited : ps?.credited;
+    setFxJson((ed ? ed.fx_json : ps?.fx_json)??null);
+    setConverting(false);
+    setTopUp(credit != null);
+    setCreditText(credit != null ? decimal(credit) : '');
+    setCreditFocus(false);
+    setReplaceField(credit != null);
+    setNewCard(false);
+    setCardName(tr('储值卡','Prepaid card'));
+    setChoosingTo(false);
     // 每次打开都重置
     setTime(ed ? (ed.time??'').slice(0,5) : nowTimeStr());
     setPlace(ed?.place ?? ps?.place ?? '');
@@ -197,7 +237,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
 
     if (ed) {
       setType(ed.type);
-      setAmountText((ed.amount / 100).toString());
+      setAmountText(ed.credited!=null ? decimal(ed.amount) : (ed.amount / 100).toString());
       setCategoryId(ed.category_id);
       setAccountId(ed.account_id);
       setToAccountId(ed.to_account_id);
@@ -216,7 +256,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
     }
 
     setType(ps?.type ?? 'expense');
-    setAmountText(ps?.amount != null ? (ps.amount / 100).toString() : '');
+    setAmountText(ps?.amount != null ? (credit!=null?decimal(ps.amount):(ps.amount / 100).toString()) : '');
     setCategoryId(ps?.category_id ?? null);
     setAccountId(ps?.account_id ?? null);
     setToAccountId(ps?.to_account_id ?? null);
@@ -231,6 +271,16 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   }, [visible]);
 
   /* ---------- 分类联动 ---------- */
+  const isTopUp = type==='transfer' && topUp;
+  // No account is created while previewing. Show the proposed card in the draft.
+  useEffect(()=>{
+    if(!visible || !treesReady || !isTopUp || editRef.current || presetRef.current?.to_account_id) return;
+    const card=accounts.find(a=>a.type==='other'&&['储值卡','Prepaid card'].includes(a.name));
+    const payer=accounts.find(a=>a.type==='bank');
+    setAccountId(current=>current??payer?.id??null);
+    setToAccountId(current=>current??card?.id??null);
+    setNewCard(!card&&!toAccountId);
+  },[visible,treesReady,isTopUp,accounts]);
   const activeTree = type === 'income' ? trees.income : trees.expense;
   const path = useMemo(() => categoryPath(activeTree, categoryId), [activeTree, categoryId]);
   const selectedCategory = path[path.length - 1];
@@ -249,7 +299,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       chooseCategory(id);
     } catch {
       setCategoryId(null);
-      Alert.alert('分类已保存', '分类列表暂时无法刷新，请重新打开记账页。');
+      Alert.alert(tr('分类已保存', 'Category saved'), tr('分类列表暂时无法刷新，请重新打开记账页。', 'Reopen this form to reload the categories.'));
     }
   };
   // 小屏上仅在点开细分类、标签确实被数字键盘遮住时滚动。
@@ -266,6 +316,27 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   const tap = (key: string) => {
     Haptics.selectionAsync().catch(() => {});
     setError(null);
+    if(fxJson&&key!=='ok') {
+      setError(tr('请先点「修改汇率」或「移除原币」再改金额。','Edit the rate or remove the conversion before changing the amount.'));
+      return;
+    }
+    if (isTopUp) {
+      if (key === 'ok') {
+        if (creditFocus && !amountText) {setCreditFocus(false);setReplaceField(true);return;}
+        void handleSave(); return;
+      }
+      if (key==='+' || key==='-') {
+        setCreditFocus(key==='+');setReplaceField(true);return;
+      }
+      const update=creditFocus?setCreditText:setAmountText;
+      update(value=>{
+        const original=replaceField && key!=='del'?'':value;
+        if(key==='00')return enterAmountKey(enterAmountKey(original,'0'),'0');
+        return enterAmountKey(original,key);
+      });
+      setReplaceField(false);
+      return;
+    }
     if (key === 'del') {
       setAmountText((t) => t.slice(0, -1));
       return;
@@ -305,12 +376,20 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   };
 
   const totalCents = useMemo(() => {
+    if (isTopUp) return parseCents(amountText)??0;
     const cur = yuanToCents(amountText);
     if (!expr) return cur;
     const acc = yuanToCents(expr);
     return op === '-' ? acc - cur : acc + cur;
-  }, [amountText, expr, op]);
+  }, [amountText, expr, op, isTopUp]);
 
+  const fx=readFx(fxJson,totalCents,bookCurrency());
+  function applyReceiptFields() {
+    if(matched)setCategoryId(matched.id);
+    if(parsed.merchant)setNote(prev=>[prev,parsed.merchant].filter(Boolean).join(' · '));
+    if(parsed.when){setDate(parsed.when.date);setTime(parsed.when.time??'');}
+    closeReceipt();
+  }
   const displayAmount = useMemo(() => {
     if (!expr && amountText) return amountText;
     const v = totalCents / 100;
@@ -324,19 +403,19 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
     try {
     const remain = 6 - attachments.length;
     if (remain <= 0) {
-      Alert.alert('最多添加 6 个附件');
+      Alert.alert(tr('最多添加 6 个附件', 'You can add up to 6 attachments.'));
       return;
     }
     const r = await pickImages(source, remain);
     if (!r.ok) {
-      Alert.alert(r.message ?? '无法读取文件');
+      Alert.alert(r.message ?? tr('无法读取文件', 'Could not read the file'));
       return;
     }
     if (!r.files.length) return;
     setAttachments((prev) => [...prev, ...r.files]);
     setAddedAttachments((prev) => [...prev, ...r.files]);
     setError(null);
-    }catch(e){Alert.alert('添加失败',e instanceof Error?e.message:'无法保存附件');}
+    }catch(e){Alert.alert(tr('添加失败', 'Could not add attachment'),e instanceof Error?e.message:tr('无法保存附件', 'The file could not be saved.'));}
     finally{setPicking(false);}
   };
 
@@ -360,31 +439,43 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   };
 
   /* ---------- 保存 ---------- */
-  async function handleSave() {
+  async function handleSave(allowRepeat=false) {
     if (savingNow.current||saving||picking) return;
     if(time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){
-      setDetail(true); Alert.alert('请填写有效时间','例如 09:30');return;
+      setDetail(true); Alert.alert(tr('请填写有效时间', 'Enter a valid time'),tr('例如 09:30', 'For example, 09:30'));return;
     }
-    if (totalCents <= 0) {
-      setError('请输入金额');
+    if (!Number.isSafeInteger(totalCents) || totalCents <= 0 || totalCents>9999999999999) {
+      setError(tr('请输入金额', 'Enter an amount'));
       return;
     }
+    if (fxJson && (!fx||isTopUp)) {
+      setError(tr('原币与入账金额不一致，请重新换算或移除原币。','Review or remove the currency conversion.'));return;
+    }
+    const credited = isTopUp ? parseCents(creditText) : null;
+    if (isTopUp && (!credited || !topUpMath(credited,totalCents))) {
+      setError(tr('请填写到账金额，不能低于实付。','Credit must be at least the amount paid.'));return;
+    }
+    const createCard = isTopUp && newCard && !editRef.current;
+    if (createCard && !cardName.trim()) {setError(tr('请填写储值卡名称','Enter a card name'));return;}
     if (type === 'transfer') {
-      if (!accountId || !toAccountId) {
-        setError('请选择转出与转入账户');
+      if (!accountId || (!toAccountId && !createCard)) {
+        setError(tr('请选择转出与转入账户', 'Choose both accounts for this transfer'));
         return;
       }
-      if (accountId === toAccountId) {
-        setError('转出与转入账户不能相同');
+      if (!createCard && accountId === toAccountId) {
+        setError(tr('转出与转入账户不能相同', 'Choose two different accounts'));
         return;
       }
     }
     if (type !== 'transfer' && (!treesReady || !selectedCategory)) {
-      setError('请选择分类');
+      setError(tr('请选择分类', 'Choose a category'));
       return;
     }
+    if (accountId&&!editRef.current&&!accounts.some(a=>a.id===accountId)) {
+      setError(tr('请选择可用的账户。','Select an available account.'));return;
+    }
     if (!ledgerId) {
-      setError('请选择账本');
+      setError(tr('请选择账本', 'Choose a ledger'));
       return;
     }
 
@@ -394,9 +485,11 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       const payload = {
         type,
         amount: totalCents,
+        credited,
+        fx_json:fx?JSON.stringify(fx):null,
         category_id: type === 'transfer' ? null : categoryId,
         account_id: accountId,
-        to_account_id: type === 'transfer' ? toAccountId : null,
+        to_account_id: type === 'transfer' && !createCard ? toAccountId : null,
         ledger_id: ledgerId,
         date,
         time: editRef.current?.time?.slice(0,5) === time ? editRef.current.time : time || null,
@@ -418,6 +511,9 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
         if (orphaned.length) deleteAttachmentFiles(orphaned);
       } else if (presetRef.current?.wishId) {
         await finishWish(presetRef.current.wishId,payload);
+      } else if (isTopUp) {
+        const receipt=await postTopUp(payload,createCard?{name:cardName.trim(),color:p.primary}:null,allowRepeat);
+        showTopUp?.(receipt);
       } else {
         await createTransaction(payload);
       }
@@ -427,7 +523,12 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       onSaved?.();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof SimilarTopUp) {
+        Alert.alert(tr('当天已有相同充值','Similar top-up found'),tr('付款账户、储值卡、实付和到账金额都相同。确认是另一笔交易吗？','Same day, accounts and amounts. Is this a separate top-up?'),[
+          {text:tr('返回核对','Review'),style:'cancel'},
+          {text:tr('仍然记一笔','Save another'),onPress:()=>void handleSave(true)},
+        ]);
+      } else setError(e instanceof Error ? e.message : String(e));
     } finally {
       savingNow.current=false;
       setSaving(false);
@@ -438,11 +539,14 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   const renderKey = (k: string) => {
     const isOk = k === 'ok';
     const isOp = k === '+' || k === '-';
+    const keyLabel = isTopUp&&isOp ? (k==='+'?tr('到账','Credit'):tr('实付','Paid')) :
+      isTopUp&&isOk ? (creditFocus&&!amountText?tr('下一步','Next'):tr('保存','Save')) : null;
     return (
       <Pressable
         key={k}
         accessibilityRole="button"
-        accessibilityLabel={isOk ? '完成' : k === 'del' ? '退格' : k}
+        accessibilityLabel={keyLabel ?? (isOk ? tr('完成', 'Done') : k === 'del' ? tr('退格', 'Backspace') : k)}
+        disabled={saving||picking}
         onPress={() => tap(k)}
         style={({ pressed }) => ({
           flex: 1,
@@ -456,10 +560,10 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
           gap: 4,
         })}
       >
-        {k === 'del' ? (
+        {keyLabel ? <Text adjustsFontSizeToFit numberOfLines={1} style={{fontSize:16,fontWeight:'700',color:isOk?p.onPrimary:p.primary}}>{keyLabel}</Text> : k === 'del' ? (
           <Icon name="backspace-outline" size={22} color={p.text} />
         ) : isOk ? (
-          <>{winter && <Icon name="star" size={14} color={p.onPrimary}/>}<Text style={{ ...typography.bodyStrong, color: p.onPrimary }}>完成</Text></>
+          <>{winter && <Icon name="star" size={14} color={p.onPrimary}/>}<Text style={{ ...typography.bodyStrong, color: p.onPrimary }}>{tr('完成', 'Done')}</Text></>
         ) : (
           <Text
             style={{
@@ -477,7 +581,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }}>
+      <SafeAreaView edges={['top','left','right']} style={{ flex: 1, backgroundColor: p.bg, paddingBottom:safe.bottom }}>
         {/* 顶栏 */}
         <View
           style={{
@@ -491,18 +595,27 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
           <Pressable onPress={handleClose} hitSlop={10} style={{ padding: 6 }}>
             <Icon name="close" size={24} color={p.textSecondary} />
           </Pressable>
-          <View style={{ width: 200 }}>
-            <Segmented<TxType>
-              value={type}
-              onChange={value => { if (type !== value) { setType(value); setCategoryId(null); setError(null); } }}
+          <View style={{ flex: 1, maxWidth: 420 }}>
+            <Segmented<TxType|'topup'>
+              value={isTopUp?'topup':type}
+              onChange={value => {
+                if ((isTopUp?'topup':type)===value) return;
+                if (value==='topup'&&fxJson) {setError(tr('请先移除原币，再切换到充值。','Remove the currency conversion before switching to top-up.'));return;}
+                setType(value==='topup'?'transfer':value);
+                setTopUp(value==='topup');setCreditFocus(value==='topup'&&!creditText);
+                setReplaceField(true);setNewCard(false);
+                setCategoryId(null);setError(null);setExpr('');setOp(null);
+              }}
               options={[
-                { value: 'expense', label: '支出' },
-                { value: 'income', label: '收入' },
-                { value: 'transfer', label: '转账' },
+                { value: 'expense', label: tr('支出', 'Expense') },
+                { value: 'income', label: tr('收入', 'Income') },
+                { value: 'transfer', label: tr('转账', 'Transfer') },
+                ...(!preset?.wishId?[{value:'topup' as const,label:tr('充值','Top up')}]:[]),
               ]}
             />
           </View>
           <Pressable
+            accessibilityRole="switch" accessibilityState={{checked:pending}} accessibilityLabel={tr('待确认','Pending')}
             onPress={() => setPending((v) => !v)}
             hitSlop={10}
             style={{ padding: 6, opacity: pending ? 1 : 0.4 }}
@@ -523,8 +636,21 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
           scrollEventThrottle={32}
           keyboardShouldPersistTaps="handled"
         >
-          {/* 金额 */}
-          <View
+          {isTopUp ? <>
+            <View style={{paddingHorizontal:18,paddingBottom:9,flexDirection:'row',alignItems:'center',gap:8}}>
+              <Pressable style={{flex:1}} accessibilityRole="button" onPress={()=>setShowLedgerPicker(true)}>
+                <Text style={{color:p.primary,fontWeight:'600'}} numberOfLines={1}>{displayName(ledgers.find(l=>l.id===ledgerId)?.name??tr('选择账本','Ledger'))}  ▾</Text>
+              </Pressable>
+              <Chip label={date} icon="calendar-outline" onPress={()=>setShowDatePicker(true)}/>
+            </View>
+            {preset?.fromPractice&&<Text style={{paddingHorizontal:18,color:p.textSecondary,paddingBottom:8,fontSize:13}}>
+              {tr('练习金额已带入，核对后点「保存」才会记账。','Draft only. Review both accounts and tap Save to record it.')}
+            </Text>}
+            {pending&&<Text style={{paddingHorizontal:18,color:p.warning,paddingBottom:7}}>{tr('待确认 · 暂不计入余额','Pending · Excluded from balances')}</Text>}
+            <TopUpAmounts credit={creditText} paid={amountText} editingCredit={creditFocus}
+              focus={v=>{setCreditFocus(v);setReplaceField(true);setError(null);}}
+              pick={s=>{setCreditFocus(false);setReplaceField(true);setAmountText(s);setError(null);}}/>
+          </> : <View
             style={{
               paddingHorizontal: spacing.lg,
               paddingTop: spacing.sm,
@@ -549,14 +675,14 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={2} ellipsizeMode="head" style={{ ...typography.caption, color: p.textSecondary }}>
                   {type === 'transfer'
-                    ? '转账'
+                    ? tr('转账', 'Transfer')
                     : selectedCategory
-                      ? path.map(n => n.name).join(' · ')
-                      : '选择分类'}
+                      ? path.map(n => displayName(n.name)).join(' · ')
+                      : tr('选择分类', 'Choose a category')}
                 </Text>
                 {pending ? (
                   <Text style={{ ...typography.micro, color: p.warning, marginTop: 2 }}>
-                    待确认 · 暂不计入余额
+                    {tr('待确认 · 暂不计入余额', 'Pending · Excluded from balance')}
                   </Text>
                 ) : null}
               </View>
@@ -567,7 +693,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
                   {expr} {op}
                 </Text>
               ) : null}
-              <MotionAmount prefix="¥" value={displayAmount}
+              <MotionAmount prefix={currencySign()} value={displayAmount}
                 style={{
                   fontSize: 40,
                   fontWeight: '700',
@@ -575,10 +701,17 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
                   fontVariant: ['tabular-nums'],
                 }} />
             </View>
-          </View>
+          </View>}
 
+          {fxJson&&<View style={{marginHorizontal:spacing.lg,marginBottom:10,borderRadius:15,gap:9,padding:12,backgroundColor:p.primarySoft}}>
+            {fx?<FxSummary fx={fx}/>:<Text style={{color:p.warning}}>{tr('需要核对原币信息','Review the currency conversion')}</Text>}
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>
+              <Chip label={tr('修改汇率','Edit rate')} onPress={()=>setConverting(true)}/>
+              <Chip label={tr('移除原币','Remove conversion')} onPress={()=>{setFxJson(null);setError(null);}}/>
+            </View>
+          </View>}
           {/* 最近常用 */}
-          {!edit && templates.length > 0 && type !== 'transfer' ? (
+          {!fxJson && !edit && templates.length > 0 && type !== 'transfer' ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -595,7 +728,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
                     setOp(null);
                     setAmountText((t.amount / 100).toString());
                     if (t.note) setNote(t.note);
-                    if (t.account_id) setAccountId(t.account_id);
+                    if (t.account_id && !preset?.account_id) setAccountId(t.account_id);
                   }}
                   style={({ pressed }) => ({
                     flexDirection: 'row',
@@ -616,10 +749,10 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
                     color={t.category_color ?? p.textSecondary}
                   />
                   <Text style={{ ...typography.caption, color: p.textSecondary }}>
-                    {t.category_name ?? '未分类'}
+                    {displayName(t.category_name ?? tr('未分类', 'Uncategorized'))}
                   </Text>
                   <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                    {hideAmount ? '****' : '¥' + (t.amount / 100).toFixed(2)}
+                    {hideAmount ? '****' : currencySign() + (t.amount / 100).toFixed(2)}
                   </Text>
                 </Pressable>
               ))}
@@ -630,7 +763,8 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
           {type === 'transfer' ? (
             <View style={{ paddingHorizontal: spacing.lg, gap: 10 }}>
               <Pressable
-                onPress={() => setShowAccountPicker(true)}
+                accessibilityRole="button"
+                onPress={() => {setChoosingTo(false);setShowAccountPicker(true);}}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -640,13 +774,14 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
                   padding: spacing.lg,
                 }}
               >
-                <Text style={{ ...typography.body, color: p.textSecondary }}>转出账户</Text>
-                <Text style={{ ...typography.bodyStrong, color: p.text }}>
-                  {accounts.find((a) => a.id === accountId)?.name ?? '请选择'}
+                <Text style={{ ...typography.body, color: p.textSecondary }}>{isTopUp?tr('付款账户', 'Paid from'):tr('转出账户', 'From')}</Text>
+                <Text numberOfLines={1} style={{ ...typography.bodyStrong, color: p.text,flexShrink:1 }}>
+                  {displayName(accounts.find((a) => a.id === accountId)?.name ?? tr('请选择', 'Select'))}
                 </Text>
               </Pressable>
               <Pressable
-                onPress={() => setShowAccountPicker(true)}
+                accessibilityRole="button"
+                onPress={() => {setChoosingTo(true);setShowAccountPicker(true);}}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -656,11 +791,14 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
                   padding: spacing.lg,
                 }}
               >
-                <Text style={{ ...typography.body, color: p.textSecondary }}>转入账户</Text>
-                <Text style={{ ...typography.bodyStrong, color: p.text }}>
-                  {accounts.find((a) => a.id === toAccountId)?.name ?? '请选择'}
+                <Text style={{ ...typography.body, color: p.textSecondary }}>{isTopUp?tr('到账账户', 'Credited to'):tr('转入账户', 'To')}</Text>
+                <Text numberOfLines={1} style={{ ...typography.bodyStrong, color: p.text,flexShrink:1 }}>
+                  {isTopUp&&newCard?tr('新建 · ','New · ')+cardName:displayName(accounts.find((a) => a.id === toAccountId)?.name ?? tr('请选择', 'Select'))}
                 </Text>
               </Pressable>
+              {isTopUp && newCard && <TextInput accessibilityLabel={tr('储值卡名称','Card name')} value={cardName}
+                onChangeText={setCardName} maxLength={30} placeholder={tr('储值卡名称','Card name')}
+                placeholderTextColor={p.textTertiary} style={{fontSize:15,padding:10,color:p.text,backgroundColor:p.card,borderRadius:12}}/>}
             </View>
           ) : (
             treesReady && <TransactionCategories key={type} roots={activeTree} path={path} type={type}
@@ -674,7 +812,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
               onFocus={()=>{noteFocused.current=true;setTyping(true);requestAnimationFrame(()=>scroll.current?.scrollToEnd({animated:false}));}}
               onBlur={()=>{noteFocused.current=false;setTyping(false);}}
               onChangeText={setNote}
-              placeholder="写点什么？比如和室友吃火锅" multiline maxLength={600}
+              placeholder={tr('写点什么？比如和室友吃火锅', 'Add a note, e.g. dinner with friends')} multiline maxLength={600}
               placeholderTextColor={p.textTertiary}
               style={{
                 backgroundColor: p.card,
@@ -689,9 +827,10 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
           </View>
 
           <View style={{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:spacing.lg,marginTop:8,flexWrap:'wrap'}}>
-            <Chip icon="attach" label={attachments.length?('附件 '+attachments.length):'照片 / 发票'} onPress={()=>setShowAttachPicker(true)}/>
-            <Chip icon="location-outline" label={place ? '已填地点' : '时间地点'} active={!!place || detail} onPress={()=>setDetail(true)}/>
-            {!edit?<Chip icon="scan-outline" label="识账单" onPress={()=>setPaste(true)}/>:null}
+            <Chip icon="attach" label={attachments.length?(tr('附件 ', 'Files · ')+attachments.length):tr('照片 / 发票', 'Photo / PDF')} onPress={()=>setShowAttachPicker(true)}/>
+            <Chip icon="location-outline" label={place ? tr('已填地点', 'Place set') : tr('时间地点', 'Time & place')} active={!!place || detail} onPress={()=>setDetail(true)}/>
+            {!fxJson&&!isTopUp&&!edit?<Chip icon="scan-outline" label={tr('识账单', 'Scan')} onPress={()=>setPaste(true)}/>:null}
+            {!isTopUp&&!fxJson&&!preset?.wishId&&<Chip icon="globe-outline" label={tr('外币','FX')} onPress={()=>setConverting(true)}/>}
           </View>
           {place ? <Pressable accessibilityRole="button" onPress={()=>setDetail(true)}
             style={{marginHorizontal:spacing.lg, marginTop:8, paddingVertical:9, flexDirection:'row', gap:6, alignItems:'center'}}>
@@ -708,20 +847,20 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: 8, paddingVertical: spacing.md }}
           >
-            <Chip icon="calendar-outline" label={cnDateWithWeek(date)} onPress={() => setShowDatePicker(true)} />
+            <Chip icon="calendar-outline" label={tr(cnDateWithWeek(date), date)} onPress={() => setShowDatePicker(true)} />
             <Chip
               icon="wallet-outline"
-              label={accounts.find((a) => a.id === accountId)?.name ?? '账户'}
-              onPress={() => setShowAccountPicker(true)}
+              label={displayName(accounts.find((a) => a.id === accountId)?.name ?? tr('账户', 'Account'))}
+              onPress={() => {setChoosingTo(false);setShowAccountPicker(true);}}
             />
             <Chip
               icon="book-outline"
-              label={ledgers.find((l) => l.id === ledgerId)?.name ?? '账本'}
+              label={displayName(ledgers.find((l) => l.id === ledgerId)?.name ?? tr('账本', 'Ledger'))}
               onPress={() => setShowLedgerPicker(true)}
             />
             <Chip
               icon="pricetags-outline"
-              label={tags.length ? `${tags.length} 个标签` : '标签'}
+              label={tags.length ? tr(tags.length+' 个标签', tags.length+(tags.length===1?' tag':' tags')) : tr('标签', 'Tags')}
               onPress={() => setShowTagPicker(true)}
             />
           </ScrollView>
@@ -738,7 +877,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
             </View>
           ) : null}
 
-          {error ? (
+          {error && !isTopUp && !fxJson ? (
             <Text
               style={{
                 ...typography.caption,
@@ -752,10 +891,11 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
           ) : null}
         </ScrollView>
 
+        {(isTopUp||!!fxJson) && error && <Text accessibilityLiveRegion="polite" style={{color:p.danger,paddingHorizontal:18,paddingVertical:5}}>{error}</Text>}
         {typing && <View style={{paddingBottom:noteInset,backgroundColor:p.bg}}>
           <Pressable accessibilityRole="button" onPress={()=>{Keyboard.dismiss();setTyping(false);}}
             style={{alignSelf:'flex-end',paddingHorizontal:18,paddingVertical:12}}>
-            <Text style={{color:p.primary,fontWeight:'600'}}>完成备注</Text>
+            <Text style={{color:p.primary,fontWeight:'600'}}>{tr('完成备注', 'Done')}</Text>
           </Pressable>
         </View>}
         {!typing && <View
@@ -777,13 +917,13 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       </SafeAreaView>
 
       {/* 日期选择 */}
-      <Sheet visible={showDatePicker} onClose={() => setShowDatePicker(false)} title="选择日期">
+      <Sheet visible={showDatePicker} onClose={() => setShowDatePicker(false)} title={tr('选择日期', 'Choose a date')}>
         <View style={{ paddingHorizontal: spacing.lg, paddingBottom: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
             {[
-              { label: '今天', d: todayStr() },
-              { label: '昨天', d: addDaysStr(todayStr(), -1) },
-              { label: '前天', d: addDaysStr(todayStr(), -2) },
+              { label: tr('今天', 'Today'), d: todayStr() },
+              { label: tr('昨天', 'Yesterday'), d: addDaysStr(todayStr(), -1) },
+              { label: tr('前天', '2 days ago'), d: addDaysStr(todayStr(), -2) },
             ].map((x) => (
               <Chip
                 key={x.label}
@@ -808,12 +948,12 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
             <Chip
               icon="chevron-back"
-              label="上个月"
+              label={tr('上个月', 'Previous month')}
               onPress={() => setDate(addDaysStr(`${date.slice(0, 7)}-01`, -1))}
             />
             <Chip
               icon="chevron-forward"
-              label="下个月"
+              label={tr('下个月', 'Next month')}
               onPress={() => setDate(addDaysStr(`${date.slice(0, 7)}-28`, 8))}
             />
           </View>
@@ -821,13 +961,20 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       </Sheet>
 
       {/* 账户选择 */}
-      <Sheet visible={showAccountPicker} onClose={() => setShowAccountPicker(false)} title="选择账户">
+      <Sheet visible={showAccountPicker} onClose={() => setShowAccountPicker(false)} title={tr('选择账户', 'Choose an account')}>
         <View style={{ paddingHorizontal: spacing.lg }}>
           {type === 'transfer' ? (
             <Text style={{ ...typography.caption, color: p.textTertiary, paddingBottom: 8 }}>
-              先点转出账户，再点转入账户
+              {isTopUp ? choosingTo ? tr('选择到账账户','Choose the receiving account') : tr('选择付款账户','Choose the payment account') :
+                tr('先点转出账户，再点转入账户', 'Choose the source account, then the destination.')}
             </Text>
           ) : null}
+          {isTopUp && choosingTo && !edit && <Pressable accessibilityRole="button" onPress={()=>{
+            setNewCard(true);setToAccountId(null);setShowAccountPicker(false);setError(null);
+          }} style={{paddingVertical:14,flexDirection:'row',gap:9,alignItems:'center'}}>
+            <Icon name="add-circle-outline" color={p.primary} size={23}/>
+            <Text style={{color:p.primary,fontSize:15,fontWeight:'600'}}>{tr('新建储值卡 · 保存时创建','New card · created on save')}</Text>
+          </Pressable>}
           {accounts.map((a) => {
             const isFrom = accountId === a.id;
             const isTo = toAccountId === a.id;
@@ -835,7 +982,14 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
               <Pressable
                 key={a.id}
                 onPress={() => {
-                  if (type === 'transfer') {
+                  if (isTopUp) {
+                    if(a.id===(choosingTo ? accountId : toAccountId)){
+                      Alert.alert(tr('请选择不同的账户','Choose different accounts'));return;
+                    }
+                    if (choosingTo){setNewCard(false);setToAccountId(a.id);}
+                    else setAccountId(a.id);
+                    setShowAccountPicker(false);setError(null);
+                  } else if (type === 'transfer') {
                     if (!accountId || (accountId && toAccountId)) {
                       setAccountId(a.id);
                       setToAccountId(null);
@@ -858,31 +1012,31 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
               >
                 <IconCircle name={a.icon} color={a.color} size={36} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ ...typography.body, color: p.text }}>{a.name}</Text>
+                  <Text style={{ ...typography.body, color: p.text }}>{displayName(a.name)}</Text>
                 </View>
                 {type === 'transfer' ? (
                   <Text style={{ ...typography.caption, color: isFrom ? p.expense : isTo ? p.income : p.textTertiary }}>
-                    {isFrom ? '转出' : isTo ? '转入' : ''}
+                    {isFrom ? tr('转出', 'From') : isTo ? tr('转入', 'To') : ''}
                   </Text>
                 ) : null}
                 <Money cents={a.balance} type="plain" />
               </Pressable>
             );
           })}
-          <Pressable
+          {!isTopUp && <Pressable
             onPress={() => {
               setAccountId(null);
               if (type !== 'transfer') setShowAccountPicker(false);
             }}
             style={{ paddingVertical: 14, alignItems: 'center' }}
           >
-            <Text style={{ ...typography.caption, color: p.textTertiary }}>不指定账户</Text>
-          </Pressable>
+            <Text style={{ ...typography.caption, color: p.textTertiary }}>{tr('不指定账户', 'No account')}</Text>
+          </Pressable>}
         </View>
       </Sheet>
 
       {/* 账本选择 */}
-      <Sheet visible={showLedgerPicker} onClose={() => setShowLedgerPicker(false)} title="选择账本">
+      <Sheet visible={showLedgerPicker} onClose={() => setShowLedgerPicker(false)} title={tr('选择账本', 'Choose a ledger')}>
         <View style={{ paddingHorizontal: spacing.lg }}>
           {ledgers.map((l) => (
             <Pressable
@@ -900,7 +1054,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
               })}
             >
               <IconCircle name={l.icon} color={l.color} size={36} />
-              <Text style={{ ...typography.body, color: p.text, flex: 1 }}>{l.name}</Text>
+              <Text style={{ ...typography.body, color: p.text, flex: 1 }}>{displayName(l.name)}</Text>
               {ledgerId === l.id ? <Icon name="checkmark" size={20} color={p.primary} /> : null}
             </Pressable>
           ))}
@@ -908,13 +1062,13 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       </Sheet>
 
       {/* 标签 */}
-      <Sheet visible={showTagPicker} onClose={() => setShowTagPicker(false)} title="标签">
+      <Sheet visible={showTagPicker} onClose={() => setShowTagPicker(false)} title={tr('标签', 'Tags')}>
         <View style={{ paddingHorizontal: spacing.lg, gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput
               value={tagInput}
               onChangeText={setTagInput}
-              placeholder="新标签，回车添加"
+              placeholder={tr('新标签，回车添加', 'New tag, press enter to add')}
               placeholderTextColor={p.textTertiary}
               onSubmitEditing={() => {
                 const t = tagInput.trim();
@@ -948,14 +1102,14 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
                 justifyContent: 'center',
               }}
             >
-              <Text style={{ ...typography.bodyStrong, color: p.onPrimary }}>添加</Text>
+              <Text style={{ ...typography.bodyStrong, color: p.onPrimary }}>{tr('添加', 'Add')}</Text>
             </Pressable>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {tags.map((t) => (
               <Chip
                 key={t}
-                label={t}
+                label={suggestedTags.includes(t) ? displayName(t) : t}
                 active
                 icon="close"
                 onPress={() => setTags(tags.filter((x) => x !== t))}
@@ -963,15 +1117,15 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
             ))}
             {!tags.length ? (
               <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                还没有标签。标签可以跨分类做统计，比如「出差」「报销」。
+                {tr('还没有标签。标签可以跨分类做统计，比如「出差」「报销」。', 'Group expenses across categories with tags like Travel or Reimbursable.')}
               </Text>
             ) : null}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 }}>
-            {['报销', '出差', '必要', '冲动', '固定支出', 'AA'].map((t) => (
+            {suggestedTags.map((t) => (
               <Chip
                 key={t}
-                label={t}
+                label={displayName(t)}
                 onPress={() => {
                   if (!tags.includes(t)) setTags([...tags, t]);
                 }}
@@ -981,43 +1135,53 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
         </View>
       </Sheet>
 
-      <Sheet visible={paste} title="识别账单" onClose={closeReceipt}>
+      {converting&&<ExchangeSheet ledgerId={ledgerId} date={typeof converting==='object' ? parsed.when?.date??date : date} record={fx}
+        initial={typeof converting==='object'?converting:undefined}
+        close={()=>{if(typeof converting==='object')setPaste(true);setConverting(false);}} useAmount={(value,record)=>{
+        if(typeof converting==='object')applyReceiptFields();
+        setExpr('');setOp(null);setAmountText(decimal(value));setFxJson(JSON.stringify(record));setError(null);
+        setConverting(false);scroll.current?.scrollTo({y:0,animated:false});
+      }}/>}
+      <Sheet visible={paste} title={tr('识别账单', 'Scan receipt')} onClose={closeReceipt}>
         <View style={{padding:18,gap:12}}>
-          <Text style={{fontSize:13,color:p.textSecondary,lineHeight:20}}>照片在本机识别，也可粘贴凭证或输入「昨天午餐花了32元」。</Text>
+          <Text style={{fontSize:13,color:p.textSecondary,lineHeight:20}}>{tr('照片在本机识别，也可粘贴凭证或输入「昨天午餐花了32元」。', 'Receipt photos are processed on your device. You can also paste receipt text. Recognition works best in Chinese.')}</Text>
           {paste && <ReadReceipt onText={(text, fromImage)=>setReceipt({text, fromImage:fromImage && !!text})}/> }
           <TextInput value={raw} editable={!reading} multiline maxLength={4096}
             onChangeText={text=>setReceipt(prev=>prev.text===null ? prev : {text, fromImage:prev.fromImage && !!text})}
             style={{height:112,padding:12,textAlignVertical:'top',backgroundColor:p.bg,color:p.text,borderRadius:16}}
-            placeholder={'商户名称：校园咖啡店\n实付金额：18.50'} placeholderTextColor={p.textTertiary}/>
-          <Text style={{color:p.text,fontSize:17,fontWeight:'600'}}>{parsed.amount?'¥'+(parsed.amount/100).toFixed(2):'金额待核对'}  {parsed.merchant}</Text>
-          {!!raw.trim() && !parsed.amount && <Text style={{color:p.textSecondary}}>
-            无法确认实付金额，请核对原文或手动填写。可输入「实付金额：18.50」。
-          </Text>}
-          {matched && <Text style={{color:p.primary}}>建议分类 · {matched.name}</Text>}
+            placeholder={currencyLabel('商户名称：校园咖啡店\n实付金额：18.50', 'Café\nCNY 18.50')} placeholderTextColor={p.textTertiary}/>
+          <Text style={{color:p.text,fontSize:17,fontWeight:'600'}}>{parsed.amount && !unclearUnit ? (singleUnit??bookCurrency())+' '+decimal(parsed.amount):tr('金额待核对', 'Check amount')}  {parsed.merchant}</Text>
+          {!!parsed.amount && unclearUnit && <Text style={{color:p.danger}}>{tr('有多种币种或暂不支持的货币，请只保留一项实付金额和币种。','Mixed or unsupported currencies. Keep one supported payment and its currency.')}</Text>}
+          {!!parsed.amount && !!foreign && <Text style={{color:p.primary}}>{tr('账本使用 ','Your book uses ')}{bookCurrency()}{tr('，请先核对汇率。',' · check the rate before filling.')}</Text>}
+          {!!parsed.amount && units.length===0 && <Text style={{color:p.textSecondary}}>{tr('未标注币种，将按账本币种填入。','No currency detected. Review the book currency before filling.')}</Text>}
+          {!!raw.trim() && !parsed.amount && <Text style={{color:p.textSecondary}}>{tr('无法确认实付金额，请核对原文或手动填写。可输入「实付金额：18.50」。','No clear payment. Check the receipt or enter the paid amount manually.')}</Text>}
+          {matched && <Text style={{color:p.primary}}>{tr('建议分类 ·', 'Suggested category ·')} {displayName(matched.name)}</Text>}
           {parsed.when?<Text style={{color:p.textSecondary}}>{parsed.when.date} {parsed.when.time}</Text>:null}
-          <Pressable disabled={!raw.trim()} onPress={()=>{
-            if (!raw.trim()) return;
-            if(!parsed.amount&&!parsed.when&&!parsed.merchant){Alert.alert('未找到可填字段','请核对金额、商户和日期，或直接手动填写。');return;}
+          <Pressable disabled={!raw.trim() || (!!parsed.amount && unclearUnit)} onPress={()=>{
+            if (!raw.trim() || (parsed.amount && unclearUnit)) return;
+            if(!parsed.amount&&!parsed.when&&!parsed.merchant){Alert.alert(tr('未找到可填字段', 'No details found'),tr('请核对金额、商户和日期，或直接手动填写。', 'Check the amount, merchant and date or enter them manually.'));return;}
             const apply = () => {
-              if(matched)setCategoryId(matched.id);
-              if(parsed.amount){setAmountText(String(parsed.amount/100));setExpr('');setOp(null);}
-              if(parsed.merchant)setNote(prev=>[prev,parsed.merchant].filter(Boolean).join(' · '));
-              if(parsed.when){setDate(parsed.when.date);setTime(parsed.when.time??'');}
-              closeReceipt();
+              if(parsed.amount && foreign) {
+                setPaste(false);
+                setConverting({from:foreign,to:bookCurrency(),amount:decimal(parsed.amount)});
+                return;
+              }
+              if(parsed.amount){setAmountText(decimal(parsed.amount));setExpr('');setOp(null);}
+              applyReceiptFields();
             };
             if (!parsed.amount) {
-              Alert.alert('实付金额待核对', totalCents > 0
-                ? '只填入其他字段，保留草稿原有金额。请确认原有金额适用于这张票。'
-                : '只填入其他字段，金额需手动填写。', [
-                {text:'返回核对',style:'cancel'}, {text:'只填其他字段',onPress:apply},
+              Alert.alert(tr('实付金额待核对','Check the payment'), totalCents > 0
+                ? tr('只填入其他字段，保留草稿原有金额。请确认原有金额适用于这张票。','Keep the draft amount and fill only other fields. Check this amount against the receipt.')
+                : tr('只填入其他字段，金额需手动填写。','Fill other fields only. Enter the amount manually.'), [
+                {text:tr('返回核对','Review'),style:'cancel'}, {text:tr('只填其他字段','Fill other fields'),onPress:apply},
               ]);
-            } else if (totalCents > 0 && totalCents !== parsed.amount) {
-              Alert.alert('替换已有金额？','继续会用识别出的金额覆盖当前输入。', [
-                {text:'保留原输入',style:'cancel'}, {text:'替换',onPress:apply},
+            } else if (totalCents > 0 && (totalCents !== parsed.amount || !!foreign)) {
+              Alert.alert(tr('替换已有金额？', 'Replace the amount?'),tr('继续会用识别出的金额覆盖当前输入。', 'The scanned amount will replace your current entry.'), [
+                {text:tr('保留原输入', 'Keep mine'),style:'cancel'}, {text:tr('替换', 'Replace'),onPress:apply},
               ]);
             } else apply();
-          }} style={{backgroundColor:p.primary,borderRadius:16,padding:14,alignItems:'center',opacity:raw.trim()?1:0.5}}>
-            <Text style={{color:p.onPrimary,fontWeight:'600'}}>{reading?'识别中…':'填入草稿'}</Text>
+          }} style={{backgroundColor:p.primary,borderRadius:16,padding:14,alignItems:'center'}}>
+            <Text style={{color:p.onPrimary,fontWeight:'600'}}>{reading?tr('识别中…','Scanning…'):unclearUnit&&parsed.amount?tr('请核对币种','Check currency'):foreign&&parsed.amount?tr('先换算为 ','Convert to ')+bookCurrency():parsed.amount&&!units.length?tr('按 ','Fill as ')+bookCurrency()+tr(' 填入草稿',''):tr('填入草稿', 'Fill draft')}</Text>
           </Pressable>
         </View>
       </Sheet>

@@ -1,3 +1,5 @@
+import { t as tr, isEnglish } from '../i18n';
+import { monthAbbr } from '../utils/monthAbbr';
 // 月历网格：既是日期选择器，也是「日历视图」账目面板
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
@@ -106,7 +108,7 @@ export function CalendarGrid({
   return (
     <View>
       <View style={{ flexDirection: 'row', marginBottom: 6 }}>
-        {WEEK_HEAD.map((w) => (
+        {(isEnglish() ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] : WEEK_HEAD).map((w) => (
           <View key={w} style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ ...typography.micro, color: p.textTertiary }}>{w}</Text>
           </View>
@@ -213,7 +215,7 @@ export function MonthHeader({
           <Text style={{ ...typography.title, color: p.textTertiary }}>‹</Text>
         </Pressable>
         <Animated.Text style={[{ ...typography.title, color: p.text }, motion && slide]}>
-          {Number(y)}年{Number(m)}月
+          {tr(`${Number(y)}年${Number(m)}月`,monthAbbr(Number(m))+' '+y)}
         </Animated.Text>
         <Pressable onPress={onNext} hitSlop={10} style={{ padding: 4 }}>
           <Text style={{ ...typography.title, color: p.textTertiary }}>›</Text>
@@ -230,7 +232,7 @@ export function MonthHeader({
               backgroundColor: p.cardAlt,
             }}
           >
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>本月</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr("本月", "This month")}</Text>
           </Pressable>
         ) : null}
         {right}

@@ -1,3 +1,4 @@
+import { label as displayName } from '../i18n';
 import React, { useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import type { Category } from '../db/types';
@@ -20,7 +21,7 @@ function Level({ categories, value, onChange, resetLabel }: Props) {
         <View key={c.id} onLayout={e => {
           if (value === c.id) ref.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 48), animated: false });
         }}>
-          <Chip label={c.name} icon={c.icon} active={value === c.id} onPress={() => onChange(c.id)} style={{ minHeight: 38 }} />
+          <Chip label={displayName(c.name)} icon={c.icon} active={value === c.id} onPress={() => onChange(c.id)} style={{ minHeight: 38 }} />
         </View>
       ))}
     </ScrollView>

@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "台账",
-    "slug": "taizhang",
-    "version": "1.8.0",
-    "scheme": "taizhang",
+    "name": "台账·另一天",
+    "slug": "taizhang-dayprint",
+    "version": "2.3.0",
+    "scheme": "taizhang-dayprint",
     "orientation": "portrait",
     "icon": "./assets/holiday-icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.taizhang.ledger",
+      "bundleIdentifier": "com.taizhang.dayprint",
       "infoPlist": {
         "NSFaceIDUsageDescription": "用于解锁你的账本数据",
         "NSCameraUsageDescription": "用于给账单拍照留底",
@@ -18,16 +18,19 @@
       }
     },
     "android": {
-      "versionCode": 8,
+      "versionCode": 23,
       "adaptiveIcon": {
         "backgroundColor": "#084438",
         "foregroundImage": "./assets/holiday-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.taizhang.ledger"
+      "package": "com.taizhang.dayprint",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/holiday-icon.png"
     },
     "plugins": [
       "expo-sqlite",

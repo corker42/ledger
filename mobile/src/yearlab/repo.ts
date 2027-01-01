@@ -55,6 +55,7 @@ async function removeBatch(db: SQLiteDatabase, batch: Batch) {
 
   // Expo 的独立事务可能使用新连接，不能依赖主连接的级联设置。
   await db.runAsync('DELETE FROM settlement_links WHERE income_id IN (SELECT id FROM transactions WHERE import_ref GLOB ?)', rows);
+  await db.runAsync("DELETE FROM settings WHERE key IN (SELECT 'day_uses:'||id FROM transactions WHERE import_ref GLOB ?)",rows);
   await db.runAsync('DELETE FROM transactions WHERE import_ref GLOB ?', rows);
   for (const b of batch.budgets) {
     await db.runAsync('DELETE FROM budgets WHERE id=? AND amount=? AND rollover=0', b.id, b.amount);

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>另一天 · 启动图标</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px "Microsoft YaHei UI",sans-serif;color:#103932}main{margin:36px auto;max-width:680px;padding:24px}h1{font-size:24px}.samples{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.base{background:#113C36}.circle{border-radius:50%;overflow:hidden}.tile{border-radius:22%;overflow:hidden}.samples svg{display:block}section{display:none}section:target{display:block;width:1024px;height:1024px}section:target~main{display:none}</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+  <path id="paper" d="M29 35H79Q82 35 82 38V49A5 5 0 0 0 82 59V70Q82 73 79 73H29Q26 73 26 70V59A5 5 0 0 0 26 49V38Q26 35 29 35Z"/>
+  <clipPath id="edge"><use href="#paper"/></clipPath>
+  <g id="mark" transform="rotate(-12 54 54)">
+    <use href="#paper" fill="#071F1D" transform="translate(0 2.6)"/>
+    <use href="#paper" fill="#FFF1CF"/>
+    <g clip-path="url(#edge)">
+      <path d="M70 35H83V73H70Z" fill="#FFAE64"/>
+      <circle cx="58" cy="47" r="9.8" fill="#FF8942"/>
+      <path d="M29 44L55 48 68 45M34 42H41M37 46H44" stroke="#FFF1CF" fill="none" stroke-width="1.1"/>
+      <path d="M70 35V73" stroke="#113C36" stroke-dasharray="2.7 2.5" stroke-width="1.8"/>
+      <path d="M38 54L43 48H51L47 53M43 48H53" fill="none" stroke="#113C36" stroke-width="1.8"/>
+      <path d="M31 64V56Q31 52 35 52H58Q62 52 63.5 55.8L66 61V64Z" fill="#113C36"/>
+      <path d="M35 55H39V60H35ZM41 55H45V60H41ZM47 55H51V60H47ZM53 55H56V60H53ZM58 55H60L63 60H58Z" fill="#FFF1CF"/>
+      <path d="M32 62H58" stroke="#FFAE64" stroke-width="1.2"/>
+      <path d="M28 67H66M36 65H42M55 65H61" stroke="#113C36" stroke-width="2.1"/>
+      <path d="M33 39L34 42 37 43 34 44 33 47 32 44 29 43 32 42Z" fill="#113C36"/>
+      <path d="M74 40V44M77 40V44M74 62V69M77 62V69" stroke="#113C36" stroke-width="1.4"/>
+    </g>
+  </g>
+  <symbol id="icon" viewBox="0 0 108 108"><use href="#mark" transform="translate(54 54) scale(1.36) translate(-54 -54)"/></symbol>
+</defs>
+</svg>
+<section id="full" class="base"><svg viewBox="0 0 108 108" width="1024" height="1024"><use href="#icon"/></svg></section>
+<section id="foreground"><svg viewBox="0 0 108 108" width="1024" height="1024"><use href="#mark"/></svg></section>
+<main><h1>台账 · 另一天</h1><p>一张有齿孔的车票，沿着票面开向落日。</p>
+<div class="samples">
+<svg class="base tile" width="220" height="220"><use href="#icon"/></svg>
+<svg class="base circle" width="88" height="88" viewBox="18 18 72 72"><use href="#mark"/></svg>
+<svg class="base tile" width="72" height="72"><use href="#icon"/></svg>
+<svg class="base circle" width="48" height="48" viewBox="18 18 72 72"><use href="#mark"/></svg>
+<svg class="base tile" width="32" height="32"><use href="#icon"/></svg>
+</div>
+<p>在浏览器中切到 #full 或 #foreground，以 1024 × 1024 导出常规版和透明前景。</p></main></body></html>

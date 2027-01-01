@@ -124,7 +124,7 @@ export async function assetHistory(month: string, accountId: number | null = nul
        SELECT t.date, CASE WHEN type='income' THEN amount ELSE -amount END
        FROM transactions t JOIN scope s ON s.id=t.account_id WHERE t.status='done' AND t.date<=?
        UNION ALL
-       SELECT t.date,amount FROM transactions t JOIN scope s ON s.id=t.to_account_id
+       SELECT t.date,COALESCE(t.credited,t.amount) FROM transactions t JOIN scope s ON s.id=t.to_account_id
        WHERE t.type='transfer' AND t.status='done' AND t.date<=?
        UNION ALL
        SELECT e.date,e.delta FROM account_events e JOIN scope s ON s.id=e.account_id WHERE e.date<=?

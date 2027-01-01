@@ -43,3 +43,13 @@ yarn-error.*
 # 本地校验/测试数据产物
 .tmp-verify-props/
 .tmp-testdata/
+.tmp-*/
+.claude/
+.codex/
+*.log
+.env*
+*.keystore
+*.sqlite*
+*.db
+*.apk
+*.aab

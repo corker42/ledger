@@ -1,4 +1,6 @@
 // 金额与日期格式化工具
+import type {Currency} from './exchange';
+import { currencySign, isEnglish, label } from '../i18n';
 import {
   addDays,
   addMonths,
@@ -26,7 +28,7 @@ export function centsToYuan(cents: number): number {
 }
 
 /** 1234567 → "12,345.67" */
-export function formatMoney(cents: number, opts: { sign?: boolean; symbol?: boolean } = {}): string {
+export function formatMoney(cents: number, opts: { sign?: boolean; symbol?: boolean;currency?:Currency } = {}): string {
   const v = (cents || 0) / 100;
   const abs = Math.abs(v);
   const digits = Number.isInteger(abs) && abs >= 10000 ? 0 : 2;
@@ -34,7 +36,7 @@ export function formatMoney(cents: number, opts: { sign?: boolean; symbol?: bool
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
-  const prefix = opts.symbol ? '¥' : '';
+  const prefix = opts.symbol ? currencySign(opts.currency) : '';
   if (v < 0) return `-${prefix}${body}`;
   if (opts.sign && v > 0) return `+${prefix}${body}`;
   return `${prefix}${body}`;
@@ -45,6 +47,7 @@ export function formatMoneyCompact(cents: number): string {
   const v = (cents || 0) / 100;
   const abs = Math.abs(v);
   const sign = v < 0 ? '-' : '';
+  if (isEnglish() && abs >= 1000) return new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(v);
   if (abs >= 100000000) return `${sign}${(abs / 100000000).toFixed(2)}亿`;
   if (abs >= 10000) return `${sign}${(abs / 10000).toFixed(abs >= 100000 ? 1 : 2)}万`;
   if (abs >= 1000) return `${sign}${Math.round(abs).toLocaleString('zh-CN')}`;
@@ -119,7 +122,7 @@ export function addDaysStr(date: string, n: number): string {
 
 /** 2026-12-05 → "12月5日" */
 export function cnDate(date: string): string {
-  return format(parseDate(date), 'M月d日');
+  return format(parseDate(date), isEnglish()?'MMM d':'M月d日');
 }
 
 /** 2026-12-05 → "12/05" */
@@ -130,13 +133,14 @@ export function shortDate(date: string): string {
 /** 2026-12-05 → "12月5日 周六" */
 export function cnDateWithWeek(date: string): string {
   const d = parseDate(date);
+  if (isEnglish()) return format(d,'EEE, MMM d');
   return `${format(d, 'M月d日')} ${WEEKDAYS[d.getDay()]}`;
 }
 
 /** 2026-12 → "2026年12月" */
 export function cnMonth(month: string): string {
   const d = parseDate(`${month}-01`);
-  return format(d, 'yyyy年M月');
+  return format(d, isEnglish()?'MMM yyyy':'yyyy年M月');
 }
 
 export const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -144,10 +148,10 @@ export const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周�
 /** 相对今天的口语化描述 */
 export function relativeDay(date: string): string {
   const t = todayStr();
-  if (date === t) return '今天';
-  if (date === addDaysStr(t, -1)) return '昨天';
-  if (date === addDaysStr(t, -2)) return '前天';
-  if (date === addDaysStr(t, 1)) return '明天';
+  if (date === t) return label('今天');
+  if (date === addDaysStr(t, -1)) return label('昨天');
+  if (date === addDaysStr(t, -2)) return label('前天');
+  if (date === addDaysStr(t, 1)) return label('明天');
   return cnDateWithWeek(date);
 }
 

@@ -1,3 +1,6 @@
+import {currencyLabel,currencySign} from '../i18n';
+import { t as tr, label as displayLabel } from '../i18n';
+import { sampleText } from '../utils/sampleText';
 import { MotionAmount } from './MotionAmount';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Animated, AppState, BackHandler, Platform, Keyboard, Pressable, Text, View } from 'react-native';
@@ -29,18 +32,20 @@ const Actions = createContext<RowActions | null>(null);
 export const useTxActions = () => useContext(Actions);
 
 export function confirmDeleteTx(tx: TxView, onDeleted: () => void) {
-  const label = tx.type === 'transfer' ? '转账' : tx.category_name ?? '未分类';
-  Alert.alert('删除这笔' + label + '？', tx.date + ' 的这笔记录和凭证将被删除，无法恢复。相关回款流水会保留并解除关联。', [
-    { text: '取消', style: 'cancel' },
+  const label = tx.credited!=null?tr('充值','Top up'):tx.type === 'transfer' ? tr("转账", "Transfer") : displayLabel(tx.category_name ?? tr("未分类", "Uncategorized"));
+  Alert.alert(tr('删除这笔' + label + '？', 'Delete ' + label + '?'), tr(
+    tx.date + ' 的这笔记录和凭证将被删除，无法恢复。相关回款流水会保留并解除关联。',
+    'The entry on ' + tx.date + ' and its attachments will be permanently deleted. Linked payments will be kept separately.'), [
+    { text: tr("取消", "Cancel"), style: 'cancel' },
     {
-      text: '确认删除',
+      text: tr("确认删除", "Delete"),
       style: 'destructive',
       onPress: async () => {
         try {
           await deleteTransaction(tx.id);
           onDeleted();
         } catch {
-          Alert.alert('删除失败', '请稍后重试。');
+          Alert.alert(tr("删除失败", "Could not delete"), tr("请稍后重试。", "Try again later."));
         }
       },
     },
@@ -97,6 +102,8 @@ export function TxActions({ children, compact, onCopy, onBack, onVisibilityChang
       dismiss,
       show(mode, tx) {
         dismiss();
+        // 双金额记录必须在完整编辑器里一起核对，防止快改破坏实付与到账或原币关系。
+        if (mode === 'amount' && (tx.credited != null || tx.fx_json)) mode = 'edit';
         Keyboard.dismiss();
         clearFeedback();
         setSheet({ mode, tx, epoch: ++epoch.current });
@@ -135,14 +142,14 @@ export function TxActions({ children, compact, onCopy, onBack, onVisibilityChang
         }
       }} />}
       {sheet?.mode === 'more' && (
-        <Sheet visible onClose={close} title="账单操作">
+        <Sheet visible onClose={close} title={tr("账单操作", "Entry actions")}>
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: 12 }}>
             <TxIdentity tx={sheet.tx} />
-            <Button title="修改金额" icon="calculator-outline" onPress={() => actions.show('amount', sheet.tx)} />
-            <Button title="编辑账单" icon="create-outline" variant="soft" onPress={() => actions.show('edit', sheet.tx)} />
-            <Button title="复制为新账单" icon="copy-outline" variant="soft" onPress={() => actions.show('copy', sheet.tx)} />
+            <Button title={tr("修改金额", "Amount")} icon="calculator-outline" onPress={() => actions.show('amount', sheet.tx)} />
+            <Button title={tr("编辑账单", "Edit entry")} icon="create-outline" variant="soft" onPress={() => actions.show('edit', sheet.tx)} />
+            <Button title={tr("复制为新账单", "Duplicate entry")} icon="copy-outline" variant="soft" onPress={() => actions.show('copy', sheet.tx)} />
             <CopyHint />
-            <Button title="删除" icon="trash-outline" variant="ghost" danger onPress={() => {
+            <Button title={tr("删除", "Delete")} icon="trash-outline" variant="ghost" danger onPress={() => {
               confirmDeleteTx(sheet.tx, () => { close(); refresh(); });
             }} />
           </View>
@@ -228,17 +235,17 @@ function AmountFeedback({ change, dismiss, highlight, motion }: {
       setState('restored');
     } catch (err) {
       refresh();
-      setError(err instanceof AmountConflict ? err.message : '撤销失败，请重新核对金额。');
+      setError(err instanceof AmountConflict ? err.message : tr("撤销失败，请重新核对金额。", "Undo failed. Check the amount."));
       setState('failed');
     }
   };
 
-  const kind = after.type === 'expense' ? '支出' : after.type === 'income' ? '收入' : '转账';
-  const title = [after.status === 'pending' ? '待确认' : '', kind, label].filter(Boolean).join(' · ');
+  const kind = after.type === 'expense' ? tr("支出", "Expenses") : after.type === 'income' ? tr("收入", "Income") : tr("转账", "Transfer");
+  const title = [after.status === 'pending' ? tr("待确认", "Pending") : '', kind, label].filter(Boolean).join(' · ');
   const money = (cents: number) => formatMoney(cents, { symbol: true });
   const message = state === 'failed' ? error
-    : state === 'restored' ? (hideAmount ? '已撤销修改' : '已恢复 ' + money(before))
-    : hideAmount ? '金额已修改' : money(before) + '  →  ' + money(after.amount);
+    : state === 'restored' ? (hideAmount ? tr("已撤销修改", "Change undone") : tr("已恢复 ", "Restored ") + money(before))
+    : hideAmount ? tr("金额已修改", "Amount updated") : money(before) + '  →  ' + money(after.amount);
   const canUndo = state === 'saved' || state === 'undoing';
 
   return (
@@ -253,11 +260,11 @@ function AmountFeedback({ change, dismiss, highlight, motion }: {
         <Text numberOfLines={2} adjustsFontSizeToFit style={{ ...typography.bodyStrong, color: p.bg,
           fontVariant: ['tabular-nums'] }}>{message}</Text>
       </View>
-      {canUndo && <Pressable accessibilityRole="button" accessibilityLabel="撤销本次金额修改"
+      {canUndo && <Pressable accessibilityRole="button" accessibilityLabel={tr("撤销本次金额修改", "Undo this change")}
         disabled={state === 'undoing'} onPress={undo}
         style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 15, alignItems: 'center',
           justifyContent: 'center', backgroundColor: p.bg, borderRadius: radius.pill, opacity: pressed ? 0.75 : 1 })}>
-        <Text style={{ ...typography.bodyStrong, color: p.text }}>{state === 'undoing' ? '恢复中' : '撤销'}</Text>
+        <Text style={{ ...typography.bodyStrong, color: p.text }}>{state === 'undoing' ? tr("恢复中", "Restoring") : tr("撤销", "Undo")}</Text>
       </Pressable>}
     </Animated.View>
   );
@@ -266,18 +273,19 @@ function AmountFeedback({ change, dismiss, highlight, motion }: {
 function CopyHint() {
   const p = usePalette();
   return <Text style={{ ...typography.caption, color: p.textSecondary, textAlign: 'center' }}>
-    沿用原日期，时间取当前。附件和 AA 关联不会复制。
+    {tr("沿用原日期，时间取当前。附件和 AA 关联不会复制。", "Uses the original date and current time. Attachments and bill splits are omitted.")}
   </Text>;
 }
 
 function TxIdentity({ tx }: { tx: TxView }) {
   const {palette:p,hideAmount} = useApp();
-  const label = tx.type === 'transfer' ? '转账' : tx.category_name ?? '未分类';
+  const label = tx.credited!=null?tr('充值','Top up'):tx.type === 'transfer' ? tr("转账", "Transfer") : displayLabel(tx.category_name ?? tr("未分类", "Uncategorized"));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm, gap: 8 }}>
       <Text numberOfLines={1} style={{ ...typography.caption, color: p.textSecondary, flex: 1 }}>
-        {tx.date} · {label} {!hideAmount && tx.note}
+        {tx.date} · {label} {!hideAmount && sampleText(tx, tx.note ?? '')}
       </Text>
+      {tx.credited!=null&&<Text style={{color:p.textSecondary}}>{tr('实付','Paid')}</Text>}
       <Money cents={tx.amount} type={tx.type} showSign size={15} />
     </View>
   );
@@ -295,7 +303,7 @@ function AmountSheet({ tx, onClose, onSaved }: { tx: TxView; onClose: () => void
   const save = async () => {
     if (saving.current) return;
     if (amount == null) {
-      setError('请输入大于零的金额，最多两位小数。');
+      setError(tr("请输入大于零的金额，最多两位小数。", "Enter a positive amount with up to two decimal places."));
       return;
     }
     if (amount === tx.amount) {
@@ -307,10 +315,10 @@ function AmountSheet({ tx, onClose, onSaved }: { tx: TxView; onClose: () => void
     try {
       const after = await changeTxAmount(tx, amount);
       refresh();
-      onSaved({ before: tx.amount, after, label: tx.type === 'transfer' ? '' : tx.category_name ?? '未分类' });
+      onSaved({ before: tx.amount, after, label: tx.type === 'transfer' ? '' : displayLabel(tx.category_name ?? tr("未分类", "Uncategorized")) });
     } catch (err) {
       if (err instanceof AmountConflict) refresh();
-      setError(err instanceof AmountConflict ? err.message : '未能修改金额，请稍后重试。');
+      setError(err instanceof AmountConflict ? err.message : tr("未能修改金额，请稍后重试。", "Could not update the amount. Try again later."));
     } finally {
       saving.current = false;
       setBusy(false);
@@ -318,18 +326,18 @@ function AmountSheet({ tx, onClose, onSaved }: { tx: TxView; onClose: () => void
   };
 
   return (
-    <Sheet visible onClose={() => { if (!saving.current) onClose(); }} title="修改金额">
+    <Sheet visible onClose={() => { if (!saving.current) onClose(); }} title={tr("修改金额", "Amount")}>
       <View style={{ paddingHorizontal: spacing.lg, paddingBottom: 12, gap: spacing.md }}>
         <TxIdentity tx={tx} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: p.cardAlt,
           borderRadius: radius.lg, paddingHorizontal: spacing.md }}>
-          <Text style={{ fontSize: 21, fontWeight: '600', color: p.textSecondary }}>¥</Text>
+          <Text style={{ fontSize: 21, fontWeight: '600', color: p.textSecondary }}>{currencySign()}</Text>
           <View style={{ flex: 1, minHeight: 62, justifyContent: 'center' }}>
-            <MotionAmount value={value || '输入新金额'} accessibilityLabel={value ? '新金额 ' + value + ' 元' : '输入新金额'}
+            <MotionAmount value={value || tr("输入新金额", "Enter amount")} accessibilityLabel={value ? tr("新金额 ", "New amount ") + value + currencyLabel(" 元", " CNY") : tr("输入新金额", "Enter amount")}
               style={{ fontSize: value ? 26 : 17, fontWeight: '700', color: value ? p.text : p.textTertiary, fontVariant: ['tabular-nums'] }} />
           </View>
           {value && !busy ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="清空金额" onPress={() => { setValue(''); setError(''); }}
+            <Pressable accessibilityRole="button" accessibilityLabel={tr("清空金额", "Clear amount")} onPress={() => { setValue(''); setError(''); }}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="close-circle" color={p.textTertiary} />
             </Pressable>
@@ -339,7 +347,7 @@ function AmountSheet({ tx, onClose, onSaved }: { tx: TxView; onClose: () => void
         <View style={{ gap: 6 }}>
           {keypad.map(row => <View key={row[0]} style={{ flexDirection: 'row', gap: 6 }}>
             {row.map(key => <Pressable key={key} accessibilityRole="button" disabled={busy}
-              accessibilityLabel={key === 'del' ? '退格' : key === '.' ? '小数点' : key}
+              accessibilityLabel={key === 'del' ? tr("退格", "Backspace") : key === '.' ? tr("小数点", "Decimal point") : key}
               onPress={() => {
                 setError('');
                 setValue(v => enterAmountKey(v, key));
@@ -353,7 +361,7 @@ function AmountSheet({ tx, onClose, onSaved }: { tx: TxView; onClose: () => void
             </Pressable>)}
           </View>)}
         </View>
-        <Button title="保存金额" loading={busy} onPress={save} />
+        <Button title={tr("保存金额", "Save amount")} loading={busy} onPress={save} />
       </View>
     </Sheet>
   );

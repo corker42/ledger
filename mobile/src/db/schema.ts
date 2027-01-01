@@ -1,6 +1,6 @@
 // 数据库迁移。PRAGMA user_version 记录当前版本，每次启动按序补齐。
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export interface Migration {
   version: number;
@@ -396,6 +396,27 @@ export const MIGRATIONS: Migration[] = [
  BEGIN SELECT RAISE(ABORT,'invalid_purchase'); END`,
     `CREATE TRIGGER retain_purchase AFTER UPDATE OF tx_id ON wishes WHEN NEW.tx_id IS NOT NULL
  BEGIN DELETE FROM import_undo_rows WHERE tx_id=NEW.tx_id; END`,
+  ] },
+  // 普通转账继续使用同一个金额。充值只在转入侧使用到账额，差额不生成收入。
+  { version: 8, statements: [
+    // The previous daily app was Chinese-only. New installations still follow the device.
+    `INSERT OR IGNORE INTO settings(key,value) SELECT 'language','zh' WHERE EXISTS (SELECT 1 FROM ledgers)`,
+    `ALTER TABLE transactions ADD COLUMN credited INTEGER
+       CHECK (credited IS NULL OR (type='transfer' AND category_id IS NULL
+         AND account_id IS NOT NULL AND to_account_id IS NOT NULL AND account_id<>to_account_id
+         AND typeof(amount)='integer' AND amount>0 AND typeof(credited)='integer'
+         AND credited BETWEEN amount AND 9999999999999))`,
+    `ALTER TABLE transactions ADD COLUMN fx_json TEXT
+       CHECK (fx_json IS NULL OR (credited IS NULL AND typeof(fx_json)='text'
+         AND length(fx_json) BETWEEN 2 AND 512 AND amount>0))`,
+    `ALTER TABLE entry_templates ADD COLUMN credited INTEGER
+       CHECK (credited IS NULL OR (type='transfer' AND typeof(credited)='integer'
+         AND credited>0 AND credited>=amount))`,
+    `CREATE INDEX idx_topups ON transactions(ledger_id,date,id) WHERE credited IS NOT NULL`,
+    `CREATE TRIGGER protect_plan_amounts BEFORE UPDATE OF credited,fx_json ON transactions
+       WHEN (NEW.credited IS NOT NULL OR NEW.fx_json IS NOT NULL)
+         AND EXISTS (SELECT 1 FROM bill_plan_entries WHERE tx_id=OLD.id)
+       BEGIN SELECT RAISE(ABORT,'linked_plan_edit'); END`,
   ] },
 ];
 

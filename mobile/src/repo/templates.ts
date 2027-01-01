@@ -3,6 +3,7 @@ import type { TxType, TxView } from '../db/types';
 import type { AddTxPreset } from '../components/AddTransactionSheet';
 
 export interface TemplateInput {
+  credited?: number | null;
   name: string;
   type: TxType;
   amount: number; // 0 表示每次记账时填写
@@ -38,7 +39,8 @@ export async function listTemplates(ledgerId: number) {
 export function templateFromTx(tx: TxView): TemplateInput {
   return {
     type:tx.type, amount:tx.amount, note:'',
-    name:tx.type==='transfer' ? '常用转账' : tx.category_name || (tx.type==='income'?'常用收入':'常用支出'),
+    ...(tx.credited != null ? { credited:tx.credited } : {}),
+    name:tx.credited != null ? '常用充值' : tx.type==='transfer' ? '常用转账' : tx.category_name || (tx.type==='income'?'常用收入':'常用支出'),
     category_id:tx.type==='transfer' ? null : tx.category_id,
     account_id:tx.account_id,
     to_account_id:tx.type==='transfer' ? tx.to_account_id : null,
@@ -58,6 +60,7 @@ export async function templateDraft(ledgerId:number,id:number):Promise<AddTxPres
   if (!t || needsRepair(t)) throw new Error('请先检查模板的分类或账户，可能已被删除或隐藏。');
   return {
     type:t.type, category_id:t.category_id, ledger_id:ledgerId, amount:t.amount || undefined,
+    ...(t.credited != null ? { credited:t.credited } : {}),
     account_id:t.account_id, to_account_id:t.to_account_id, note:t.note,
   };
 }
@@ -73,7 +76,10 @@ export async function saveTemplate(ledgerId:number,input:TemplateInput,id?:numbe
   const source = input.account_id;
   if (transfer && (!source || !dest || source===dest)) throw new Error('转出和转入需要两个不同的可用账户');
   if (!transfer && !category) throw new Error('请选择分类');
-  const fields = [name,input.type,input.amount,category,source,dest,input.note.trim()];
+  const credit = input.credited ?? null;
+  if (credit != null && (!transfer || !Number.isSafeInteger(credit) || credit <= 0 ||
+      credit < input.amount || credit > 9999999999999)) throw Error('充值到账金额应大于零且不低于实付');
+  const fields = [name,input.type,input.amount,category,source,dest,input.note.trim(),credit];
   const db = await getDb();
   const valid = `EXISTS(SELECT 1 FROM ledgers WHERE id=?)
     AND (? IS NULL OR EXISTS(SELECT 1 FROM categories WHERE id=? AND type=?))
@@ -81,10 +87,10 @@ export async function saveTemplate(ledgerId:number,input:TemplateInput,id?:numbe
     AND (? IS NULL OR EXISTS(SELECT 1 FROM accounts WHERE id=? AND is_hidden=0))`;
   const check = [ledgerId,category,category,input.type,source,source,dest,dest];
   const result = id
-    ? await db.runAsync(`UPDATE entry_templates SET name=?,type=?,amount=?,category_id=?,account_id=?,to_account_id=?,note=?
+    ? await db.runAsync(`UPDATE entry_templates SET name=?,type=?,amount=?,category_id=?,account_id=?,to_account_id=?,note=?,credited=?
         WHERE id=? AND ledger_id=? AND `+valid,[...fields,id,ledgerId,...check])
-    : await db.runAsync(`INSERT INTO entry_templates(name,type,amount,category_id,account_id,to_account_id,note,ledger_id)
-        SELECT ?,?,?,?,?,?,?,? WHERE `+valid,[...fields,ledgerId,...check]);
+    : await db.runAsync(`INSERT INTO entry_templates(name,type,amount,category_id,account_id,to_account_id,note,credited,ledger_id)
+        SELECT ?,?,?,?,?,?,?,?,? WHERE `+valid,[...fields,ledgerId,...check]);
   if (result.changes!==1) throw new Error('模板、账户或分类已变化，请重新选择');
   return id ?? result.lastInsertRowId;
 }

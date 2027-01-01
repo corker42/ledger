@@ -1,5 +1,5 @@
 // 交易仓库：CRUD、筛选、汇总统计
-import { getDb } from '../db';
+import { activeCurrency, getDb } from '../db';
 import type {
   CategoryStat,
   DailyStat,
@@ -11,6 +11,11 @@ import type {
   TxType,
   TxView,
 } from '../db/types';
+
+// An edit can finish in the same millisecond as the previous one. Always advance the
+// version used for optimistic undo, even when the device clock has moved backwards.
+const NEXT_UPDATE = `max(strftime('%Y-%m-%d %H:%M:%f','now','localtime'),
+  coalesce(strftime('%Y-%m-%d %H:%M:%f',updated_at,'+0.001 seconds'),''))`;
 
 const VIEW_SELECT = `
   SELECT t.*,
@@ -37,6 +42,8 @@ const VIEW_SELECT = `
 export interface TxInput {
   type: TxType;
   amount: number; // 分
+  credited?: number | null;
+  fx_json?: string | null;
   category_id?: number | null;
   account_id?: number | null;
   to_account_id?: number | null;
@@ -52,12 +59,21 @@ export interface TxInput {
   recurring_id?: number | null;
 }
 
-export async function createTransaction(input: TxInput): Promise<number> {
-  const db = await getDb();
+async function checkMoney(input:Partial<TxInput>) {
+  if (input.amount !== undefined && (!Number.isSafeInteger(input.amount) || input.amount < 0)) throw RangeError('金额无效');
+  if (input.fx_json != null) {
+    const {readFx} = await import('../utils/exchange');
+    if (!input.amount || !readFx(input.fx_json,input.amount,activeCurrency())) throw Error('原币金额、汇率与账本金额不一致。');
+  }
+}
+
+export async function createTransaction(input: TxInput, connection?: Awaited<ReturnType<typeof getDb>>): Promise<number> {
+  const db = connection ?? await getDb();
+  await checkMoney(input);
   const res = await db.runAsync(
     `INSERT INTO transactions
-       (type, amount, category_id, account_id, to_account_id, ledger_id, date, time, note, status, tags, attachments, recurring_id, place)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       (type, amount, category_id, account_id, to_account_id, ledger_id, date, time, note, status, tags, attachments, recurring_id, place, credited, fx_json)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     input.type,
     input.amount,
     input.category_id ?? null,
@@ -72,6 +88,8 @@ export async function createTransaction(input: TxInput): Promise<number> {
     JSON.stringify(input.attachments ?? []),
     input.recurring_id ?? null,
     input.place?.trim() ?? '',
+    input.credited ?? null,
+    input.fx_json ?? null,
   );
   return res.lastInsertRowId;
 }
@@ -81,6 +99,8 @@ export async function updateTransaction(
   patch: Partial<Omit<TxInput, 'ledger_id'>> & { ledger_id?: number },
 ): Promise<void> {
   const db = await getDb();
+  await checkMoney(patch);
+  const guard = patch.amount !== undefined && patch.fx_json === undefined ? ' AND fx_json IS NULL' : '';
   const body: Record<string, unknown> = { ...patch };
   if (Array.isArray(body.tags)) body.tags = JSON.stringify(body.tags);
   if (Array.isArray(body.attachments)) body.attachments = JSON.stringify(body.attachments);
@@ -88,10 +108,11 @@ export async function updateTransaction(
   if (!keys.length) return;
   const sets = keys.map((k) => `${k} = ?`).join(', ');
   try {
-    await db.runAsync(
-      `UPDATE transactions SET ${sets}, updated_at = datetime('now','localtime') WHERE id = ?`,
+    const result = await db.runAsync(
+      `UPDATE transactions SET ${sets}, updated_at = ${NEXT_UPDATE} WHERE id = ?${guard}`,
       [...keys.map((k) => body[k]), id] as never,
     );
+    if (result.changes !== 1) throw new Error('账单已变化，请重新打开。');
   } catch (err) {
     if (String(err).includes('linked_plan_edit')) throw new AmountConflict('本笔关联分期或借还款，请到计划中核对。');
     if (String(err).includes('invalid_settlement_edit')) {
@@ -120,8 +141,9 @@ export async function changeTxAmount(expected: AmountSnapshot, amount: number): 
   try {
     const changed = await db.getFirstAsync<AmountSnapshot>(
       `UPDATE transactions
-         SET amount = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now', 'localtime')
+         SET amount = ?, updated_at = ${NEXT_UPDATE}
        WHERE id = ? AND ledger_id = ? AND type = ? AND status = ? AND date = ?
+         AND credited IS NULL AND fx_json IS NULL
          AND amount = ? AND updated_at = ? AND created_at = ?
        RETURNING id, ledger_id, type, status, date, amount, updated_at, created_at`,
       [amount, expected.id, expected.ledger_id, expected.type, expected.status, expected.date,
@@ -148,7 +170,10 @@ export async function deleteTransaction(id: number): Promise<void> {
     'SELECT attachments FROM transactions WHERE id = ?',
     [id],
   );
-  await db.runAsync('DELETE FROM transactions WHERE id = ?', [id]);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM transactions WHERE id = ?', [id]);
+    await db.runAsync('DELETE FROM settings WHERE key = ?', ['day_uses:'+id]);
+  });
   if (row) {
     const { deleteAttachmentFiles, parseAttachments } = await import('../utils/attachments');
     deleteAttachmentFiles(parseAttachments(row.attachments));
@@ -163,7 +188,10 @@ export async function deleteTransactions(ids: number[]): Promise<void> {
     `SELECT attachments FROM transactions WHERE id IN (${ph})`,
     ids as never,
   );
-  await db.runAsync(`DELETE FROM transactions WHERE id IN (${ph})`, ids as never);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(`DELETE FROM transactions WHERE id IN (${ph})`, ids as never);
+    await db.runAsync(`DELETE FROM settings WHERE key IN (${ph})`, ids.map(id=>'day_uses:'+id));
+  });
   if (rows.length) {
     const { deleteAttachmentFiles, parseAttachments } = await import('../utils/attachments');
     deleteAttachmentFiles(rows.flatMap((r) => parseAttachments(r.attachments)));
@@ -184,6 +212,8 @@ function buildWhere(f: TxFilter): { where: string; params: unknown[] } {
     clauses.push('t.ledger_id = ?');
     params.push(f.ledgerId);
   }
+  if (f.onlyTopUps) clauses.push('t.credited IS NOT NULL');
+  if (f.excludeTopUps) clauses.push('t.credited IS NULL');
   if (f.type && f.type !== 'all') {
     clauses.push('t.type = ?');
     params.push(f.type);
@@ -226,7 +256,8 @@ function buildWhere(f: TxFilter): { where: string; params: unknown[] } {
     params.push(`%"${f.tag}"%`);
   }
   if (f.keyword && f.keyword.trim()) {
-    const columns = ['t.note', 't.place', 'c.name', 'p.name', 'g.name', 't.tags'];
+    const columns = ['t.note', 't.place', 'c.name', 'p.name', 'g.name', 't.tags',
+      "CASE WHEN t.credited IS NOT NULL THEN '充值 储值 Top up' ELSE '' END"];
     const kw = `%${f.keyword.trim().replace(/[!%_]/g, '!$&')}%`;
     clauses.push('(' + columns.map(column => `${column} LIKE ? ESCAPE '!'`).join(' OR ') + ')');
     params.push(...columns.map(() => kw));
@@ -409,7 +440,7 @@ export async function recentTemplates(ledgerId: number, limit = 8): Promise<TxVi
     `${VIEW_SELECT}
      WHERE t.id IN (
        SELECT MAX(id) FROM transactions
-         WHERE ledger_id = ? AND type != 'transfer' AND status = 'done'
+         WHERE ledger_id = ? AND type != 'transfer' AND status = 'done' AND fx_json IS NULL
        GROUP BY type, category_id, amount
      )
      ORDER BY t.date DESC, t.id DESC
@@ -455,8 +486,8 @@ export async function confirmPending(ids: number[]): Promise<void> {
   const db = await getDb();
   const ph = ids.map(() => '?').join(',');
   await db.runAsync(
-    `UPDATE transactions SET status = 'done', updated_at = datetime('now','localtime')
-     WHERE id IN (${ph})`,
+    `UPDATE transactions SET status = 'done', updated_at = ${NEXT_UPDATE}
+     WHERE status = 'pending' AND id IN (${ph})`,
     ids as never,
   );
 }

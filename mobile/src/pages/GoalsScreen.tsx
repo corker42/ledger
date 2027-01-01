@@ -1,3 +1,5 @@
+import {currencyLabel} from '../i18n';
+import { t } from '../i18n';
 // 存钱罐：目标储蓄 + 四种存钱模式（随手存 / 定期存 / 随机切分 / 递减阶梯）
 import { celebrateGoal } from '../components/pet/behavior';
 import React, { useState } from 'react';
@@ -39,11 +41,20 @@ import type { GoalMode, GoalView } from '../db/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const MODE_INFO: { value: GoalMode; label: string; desc: string }[] = [
-  { value: 'flexible', label: '随手存', desc: '没有期限，想存就存' },
-  { value: 'arbitrary', label: '定期存', desc: '有截止日期，金额自定' },
-  { value: 'random', label: '随机切分', desc: '把目标随机切成 N 份，每次存一份' },
-  { value: 'decreasing', label: '递减阶梯', desc: '每期递减，如经典 52 周计划' },
+const challengeName = '52 周存钱挑战';
+function displayGoalName(goal: GoalView) {
+  if (goal.name !== challengeName || goal.mode !== 'decreasing' || goal.icon !== 'school' ||
+      goal.target_amount !== fiftyTwoWeekPlan().total) return goal.name;
+  const plan = parsePlanParams(goal);
+  return plan.count === 52 && plan.startAmount === 5200 && plan.step === 100
+    ? t(challengeName, '52-week challenge') : goal.name;
+}
+
+const goalModes = (): { value: GoalMode; label: string; desc: string }[] => [
+  { value: 'flexible', label: t('随手存','Flexible'), desc: t('没有期限，想存就存','Deposit whenever you like') },
+  { value: 'arbitrary', label: t('定期存','By deadline'), desc: t('有截止日期，金额自定','Pick a deadline and deposit any amount') },
+  { value: 'random', label: t('随机切分','Random split'), desc: t('把目标随机切成 N 份，每次存一份','Divide your goal into random amounts and deposit one at a time') },
+  { value: 'decreasing', label: t('递减阶梯','Step-down'), desc: t('每期递减，如经典 52 周计划','Save a little less each period, as in the 52-week plan') },
 ];
 
 const GOAL_ICONS = ['flag', 'home', 'car-sport', 'airplane', 'school', 'heart', 'diamond', 'gift'];
@@ -90,8 +101,8 @@ export default function GoalsScreen() {
 
   const save = async () => {
     const cents = yuanToCents(target);
-    if (!name.trim()) return Alert.alert('请输入目标名称');
-    if (cents <= 0) return Alert.alert('请输入目标金额');
+    if (!name.trim()) return Alert.alert(t('请输入目标名称','Enter a goal name'));
+    if (cents <= 0) return Alert.alert(t('请输入目标金额','Enter a target amount'));
     const plan: Record<string, number> = {};
     if (mode === 'random') plan.count = Math.max(1, Number(planCount) || 12);
     if (mode === 'decreasing') {
@@ -115,7 +126,7 @@ export default function GoalsScreen() {
   const deposit = async (amountCents?: number) => {
     if (!detail) return;
     const cents = amountCents ?? yuanToCents(depositAmount);
-    if (cents <= 0) return Alert.alert('请输入存入金额');
+    if (cents <= 0) return Alert.alert(t('请输入存入金额','Enter a deposit amount'));
     await addContribution(detail.id, cents, todayStr(), depositNote.trim());
     setDepositAmount('');
     setDepositNote('');
@@ -155,7 +166,7 @@ export default function GoalsScreen() {
         <Pressable onPress={() => nav.goBack()} hitSlop={10} style={{ padding: 6 }}>
           <Icon name="chevron-back" size={24} color={p.text} />
         </Pressable>
-        <Text style={{ ...typography.heading, color: p.text }}>存钱罐</Text>
+        <Text style={{ ...typography.heading, color: p.text }}>{t('存钱罐','Savings goals')}</Text>
         <Pressable onPress={openCreate} hitSlop={10} style={{ padding: 6 }}>
           <Icon name="add" size={24} color={p.primary} />
         </Pressable>
@@ -165,22 +176,22 @@ export default function GoalsScreen() {
         {goals.length === 0 ? (
           <EmptyState
             icon="flag-outline"
-            title="还没有存钱目标"
-            desc="设一个目标，比如「攒 5000 块去旅行」"
-            action="新建目标"
+            title={t('还没有存钱目标','No savings goals yet')}
+            desc={currencyLabel('设一个目标，比如「攒 5000 块去旅行」','Try saving ¥5,000 for a trip')}
+            action={t('新建目标','New goal')}
             onAction={openCreate}
           />
         ) : (
           goals.map((g) => {
             const ratio = g.target_amount > 0 ? g.saved / g.target_amount : 0;
-            const modeLabel = MODE_INFO.find((m) => m.value === g.mode)?.label ?? '';
+            const modeLabel = goalModes().find((m) => m.value === g.mode)?.label ?? '';
             return (
               <Card key={g.id} onPress={() => setDetail(g)}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <IconCircle name={g.icon} color={g.color} size={44} />
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={{ ...typography.bodyStrong, color: p.text }}>{g.name}</Text>
+                      <Text style={{ ...typography.bodyStrong, color: p.text }}>{displayGoalName(g)}</Text>
                       <View
                         style={{
                           paddingHorizontal: 6,
@@ -195,8 +206,8 @@ export default function GoalsScreen() {
                       </View>
                     </View>
                     <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 2 }}>
-                      已存 {formatMoney(g.saved)} / {formatMoney(g.target_amount)}
-                      {g.deadline ? ` · 截止 ${cnDate(g.deadline)}` : ''}
+                      {t('已存','Saved')} {formatMoney(g.saved)} / {formatMoney(g.target_amount)}
+                      {g.deadline ? t(' · 截止 ',' · Due ')+cnDate(g.deadline) : ''}
                     </Text>
                   </View>
                   <Text style={{ ...typography.bodyStrong, color: g.color }}>
@@ -207,8 +218,8 @@ export default function GoalsScreen() {
                   <ProgressBar value={ratio} color={g.color} />
                 </View>
                 <Text style={{ ...typography.micro, color: p.textTertiary, marginTop: 8 }}>
-                  已存 {g.count} 次{g.last_date ? ` · 最近 ${cnDate(g.last_date)}` : ''}
-                  {g.status === 'done' ? ' · 已达成' : ''}
+                  {t('已存 '+g.count+' 次',g.count+' deposits')}{g.last_date ? t(' · 最近 ',' · Latest ')+cnDate(g.last_date) : ''}
+                  {g.status === 'done' ? t(' · 已达成',' · Reached') : ''}
                 </Text>
               </Card>
             );
@@ -217,19 +228,19 @@ export default function GoalsScreen() {
 
         {goals.length > 0 ? (
           <Card>
-            <Text style={{ ...typography.heading, color: p.text }}>经典 52 周计划</Text>
+            <Text style={{ ...typography.heading, color: p.text }}>{t('经典 52 周计划','Classic 52-week plan')}</Text>
             <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 6, lineHeight: 20 }}>
-              第 1 周存 52 元，之后每周少 1 元，第 52 周存 1 元。一年合计{' '}
-              {formatMoney(fiftyTwoWeekPlan().total)} 元。适合用「递减阶梯」模式来做。
+              {currencyLabel('第 1 周存 52 元，之后每周少 1 元，第 52 周存 1 元。一年合计 ','Start at ¥52 and save ¥1 less each week, ending with ¥1. Yearly total ¥')}
+              {formatMoney(fiftyTwoWeekPlan().total)}{t(' 元。适合用「递减阶梯」模式来做。','. Try the step-down plan.')}
             </Text>
             <Button
-              title="一键创建 52 周计划"
+              title={t('一键创建 52 周计划','Start a 52-week plan')}
               variant="soft"
               style={{ marginTop: spacing.md }}
               onPress={async () => {
                 const plan = fiftyTwoWeekPlan();
                 await createGoal({
-                  name: '52 周存钱挑战',
+                  name: challengeName,
                   target_amount: plan.total,
                   icon: 'school',
                   color: '#12B76A',
@@ -244,21 +255,21 @@ export default function GoalsScreen() {
       </ScrollView>
 
       {/* 新建目标 */}
-      <Sheet visible={createOpen} onClose={() => setCreateOpen(false)} title="新建存钱目标">
+      <Sheet visible={createOpen} onClose={() => setCreateOpen(false)} title={t('新建存钱目标','New savings goal')}>
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 12 }}>
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>目标名称</Text>
-            <Input value={name} onChangeText={setName} placeholder="例如：旅行基金" autoFocus />
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('目标名称','Name')}</Text>
+            <Input value={name} onChangeText={setName} placeholder={t('例如：旅行基金','Travel fund')} autoFocus />
           </View>
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>目标金额（元）</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{currencyLabel('目标金额（元）','Target (CNY)')}</Text>
             <Input value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="0" />
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>存钱模式</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('存钱模式','Saving plan')}</Text>
             <View style={{ gap: 8 }}>
-              {MODE_INFO.map((m) => (
+              {goalModes().map((m) => (
                 <Pressable
                   key={m.value}
                   onPress={() => setMode(m.value)}
@@ -279,7 +290,7 @@ export default function GoalsScreen() {
 
           {mode === 'random' ? (
             <View style={{ gap: 8 }}>
-              <Text style={{ ...typography.caption, color: p.textSecondary }}>切成几份</Text>
+              <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('切成几份','Number of deposits')}</Text>
               <Input value={planCount} onChangeText={setPlanCount} keyboardType="numeric" />
             </View>
           ) : null}
@@ -287,15 +298,15 @@ export default function GoalsScreen() {
           {mode === 'decreasing' ? (
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1, gap: 6 }}>
-                <Text style={{ ...typography.caption, color: p.textSecondary }}>首期金额</Text>
+                <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('首期金额','First deposit')}</Text>
                 <Input value={startAmount} onChangeText={setStartAmount} keyboardType="decimal-pad" />
               </View>
               <View style={{ flex: 1, gap: 6 }}>
-                <Text style={{ ...typography.caption, color: p.textSecondary }}>每期递减</Text>
+                <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('每期递减','Decrease per period')}</Text>
                 <Input value={step} onChangeText={setStep} keyboardType="decimal-pad" />
               </View>
               <View style={{ flex: 1, gap: 6 }}>
-                <Text style={{ ...typography.caption, color: p.textSecondary }}>期数</Text>
+                <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('期数','Periods')}</Text>
                 <Input value={planCount} onChangeText={setPlanCount} keyboardType="numeric" />
               </View>
             </View>
@@ -303,13 +314,13 @@ export default function GoalsScreen() {
 
           {mode === 'arbitrary' ? (
             <View style={{ gap: 8 }}>
-              <Text style={{ ...typography.caption, color: p.textSecondary }}>截止日期</Text>
+              <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('截止日期','Deadline')}</Text>
               <Input value={deadline} onChangeText={setDeadline} placeholder="YYYY-MM-DD" />
             </View>
           ) : null}
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>颜色</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('颜色','Color')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {CATEGORY_COLORS.map((c) => (
                 <Pressable
@@ -329,7 +340,7 @@ export default function GoalsScreen() {
           </View>
 
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typography.caption, color: p.textSecondary }}>图标</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('图标','Icon')}</Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {GOAL_ICONS.map((ic) => (
                 <Pressable
@@ -350,7 +361,7 @@ export default function GoalsScreen() {
             </View>
           </View>
 
-          <Button title="创建" onPress={save} />
+          <Button title={t('创建','Create')} onPress={save} />
         </View>
       </Sheet>
 
@@ -358,14 +369,14 @@ export default function GoalsScreen() {
       <Sheet
         visible={!!detail}
         onClose={() => setDetail(null)}
-        title={detail?.name ?? ''}
+        title={detail ? displayGoalName(detail) : ''}
       >
         {detail ? (
           <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 12 }}>
             <View style={{ alignItems: 'center', gap: 6 }}>
               <Money cents={detail.saved} type="plain" size={30} style={{ fontWeight: '700' }} symbol />
               <Text style={{ ...typography.caption, color: p.textTertiary }}>
-                目标 {formatMoney(detail.target_amount)} · 还差{' '}
+                {t('目标 ','Goal ')}{formatMoney(detail.target_amount)}{t(' · 还差 ',' · Left ')}
                 {formatMoney(Math.max(0, detail.target_amount - detail.saved))}
               </Text>
               <View style={{ width: '100%', marginTop: 6 }}>
@@ -381,7 +392,7 @@ export default function GoalsScreen() {
               if (s == null || s <= 0) return null;
               return (
                 <Button
-                  title={`按计划存入本期 ${formatMoney(s)} 元`}
+                  title={currencyLabel('按计划存入本期 '+formatMoney(s)+' 元','Deposit ¥'+formatMoney(s)+' as planned')}
                   variant="soft"
                   icon="sparkles-outline"
                   onPress={() => deposit(s)}
@@ -394,21 +405,21 @@ export default function GoalsScreen() {
                 <Input
                   value={depositAmount}
                   onChangeText={setDepositAmount}
-                  placeholder="存入金额"
+                  placeholder={t('存入金额','Deposit amount')}
                   keyboardType="decimal-pad"
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Input value={depositNote} onChangeText={setDepositNote} placeholder="备注（可选）" />
+                <Input value={depositNote} onChangeText={setDepositNote} placeholder={t('备注（可选）','Note (optional)')} />
               </View>
             </View>
-            <Button title="存入" onPress={() => deposit()} />
+            <Button title={t('存入','Deposit')} onPress={() => deposit()} />
 
             <View style={{ gap: 4 }}>
-              <Text style={{ ...typography.caption, color: p.textSecondary }}>存入记录</Text>
+              <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('存入记录','Deposits')}</Text>
               {(contribQ.data ?? []).length === 0 ? (
                 <Text style={{ ...typography.caption, color: p.textTertiary, paddingVertical: 12 }}>
-                  还没有存入记录
+                  {t('还没有存入记录','No deposits yet')}
                 </Text>
               ) : (
                 (contribQ.data ?? []).map((c) => (
@@ -425,7 +436,7 @@ export default function GoalsScreen() {
                       {cnDate(c.date)}
                     </Text>
                     <Text style={{ ...typography.body, color: p.text, flex: 1 }} numberOfLines={1}>
-                      {c.note || '存入'}
+                      {c.note || t('存入','Deposit')}
                     </Text>
                     <Money cents={c.amount} type="income" showSign size={15} />
                     <Pressable
@@ -445,14 +456,14 @@ export default function GoalsScreen() {
             </View>
 
             <Button
-              title="删除目标"
+              title={t('删除目标','Delete goal')}
               variant="soft"
               danger
               onPress={() =>
-                Alert.alert('删除目标', '存入记录会一并删除。', [
-                  { text: '取消', style: 'cancel' },
+                Alert.alert(t('删除目标','Delete goal'), t('存入记录会一并删除。','This also deletes all deposits.'), [
+                  { text: t('取消','Cancel'), style: 'cancel' },
                   {
-                    text: '删除',
+                    text: t('删除','Delete'),
                     style: 'destructive',
                     onPress: async () => {
                       await deleteGoal(detail.id);

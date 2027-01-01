@@ -34,6 +34,7 @@ function setup(os = 'android', enabled = true) {
   };
   const AppState = { currentState: 'active', addEventListener(_, fn) { onChange = fn; return {remove(){}}; } };
   const modules = {
+    '../i18n': { t: zh => zh },
     react, 'react-native': { AppState, Platform: { OS: os } },
     '../repo/settings': { lockEnabled: () => enabled },
     'expo-local-authentication': {

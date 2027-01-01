@@ -1,0 +1,91 @@
+{
+  "format": "AskLedger/3",
+  "currency": "CNY",
+  "budgets": {
+    "2026-11": 60000,
+    "2026-12": 100000
+  },
+  "rows": [
+    {
+      "tag": "",
+      "place": "",
+      "note": "",
+      "id": 6,
+      "date": "2026-12-09",
+      "time": "11:05",
+      "type": "transfer",
+      "amount": 5000,
+      "account": "bank",
+      "to": "savings",
+      "category": "转账"
+    },
+    {
+      "tag": "",
+      "place": "西湖区",
+      "note": "出差晚餐",
+      "id": 5,
+      "date": "2026-12-08",
+      "time": "18:27",
+      "type": "expense",
+      "amount": 7214,
+      "account": "bank",
+      "category": "晚餐",
+      "fx": {
+        "currency": "USD",
+        "amount": 1000,
+        "rate": "7.2135",
+        "inverse": false
+      }
+    },
+    {
+      "tag": "工作日",
+      "place": "江陵路",
+      "note": "午餐",
+      "id": 4,
+      "date": "2026-12-07",
+      "time": "12:05",
+      "type": "expense",
+      "amount": 3000,
+      "account": "prepaid",
+      "category": "午餐"
+    },
+    {
+      "tag": "",
+      "place": "",
+      "note": "食堂卡",
+      "id": 3,
+      "date": "2026-12-06",
+      "time": "14:21",
+      "type": "transfer",
+      "amount": 9750,
+      "credited": 10000,
+      "account": "bank",
+      "to": "prepaid",
+      "category": "充值"
+    },
+    {
+      "tag": "",
+      "place": "",
+      "note": "",
+      "id": 2,
+      "date": "2026-12-05",
+      "time": "10:00",
+      "type": "income",
+      "amount": 100000,
+      "account": "bank",
+      "category": "基本工资"
+    },
+    {
+      "tag": "",
+      "place": "江陵路",
+      "note": "",
+      "id": 1,
+      "date": "2026-11-17",
+      "time": "12:00",
+      "type": "expense",
+      "amount": 1999,
+      "account": "bank",
+      "category": "午餐"
+    }
+  ]
+}

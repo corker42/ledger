@@ -1,4 +1,5 @@
 // 导出与备份：CSV / JSON / 整库二进制
+import {bookCurrency} from '../i18n';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { serializeDb, restoreDb, getDb } from '../db';
@@ -29,10 +30,10 @@ async function writeAndShare(name: string, content: string | Uint8Array, mimeTyp
 export async function exportSelected(rows: TxView[], format: 'csv'|'xlsx'): Promise<string> {
   if (!rows.length) throw Error('没有可导出的流水。');
   if (!await Sharing.isAvailableAsync()) throw Error('当前系统无法分享文件，请稍后重试。');
-  const name = '台账流水_' + todayStr() + '_' + Date.now() + '.' + format;
+  const name = '台账流水_' + bookCurrency()+'_' + todayStr() + '_' + Date.now() + '.' + format;
   return format === 'csv'
-    ? writeAndShare(name,csvBook(rows),'text/csv')
-    : writeAndShare(name,xlsxBook(rows),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    ? writeAndShare(name,csvBook(rows,bookCurrency()),'text/csv')
+    : writeAndShare(name,xlsxBook(rows,bookCurrency()),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 
 /** 导出流水、AA 关联、分类、账户、本月预算及存钱罐。附件原件由整库备份保存。 */
@@ -47,7 +48,8 @@ export async function exportJson(): Promise<string> {
   ]);
   const payload = {
     exported_at: new Date().toISOString(),
-    version: 1,
+    version: 2,
+    currency:bookCurrency(),
     transactions: tx,
     settlement_links: links,
     categories: cats,
@@ -56,7 +58,7 @@ export async function exportJson(): Promise<string> {
     goals,
   };
   return writeAndShare(
-    `台账数据_${todayStr()}.json`,
+    `台账数据_${bookCurrency()}_${todayStr()}.json`,
     JSON.stringify(payload, null, 2),
     'application/json',
   );
@@ -67,7 +69,7 @@ export async function backupDatabase(): Promise<string> {
   const names=await db.getAllAsync<{attachments:string}>("SELECT attachments FROM transactions WHERE attachments!='[]'");
   const keys=new Set<string>();
   for(const row of names)for(const n of JSON.parse(row.attachments) as string[])keys.add(n);
-  const backup=await packBackup(await serializeDb(),[...keys]);
+  const backup=await packBackup(await serializeDb(),[...keys],bookCurrency());
   if(!await Sharing.isAvailableAsync()) throw Error('当前系统无法分享备份，请稍后重试');
   await Sharing.shareAsync(backup.uri,{mimeType:'application/octet-stream',dialogTitle:'保存台账备份'});
   return backup.uri;

@@ -39,6 +39,8 @@ export function copyPreset(tx: TxView): AddTxPreset {
   return {
     type: tx.type,
     amount: tx.amount,
+    ...(tx.credited != null ? { credited:tx.credited } : {}),
+    ...(tx.fx_json ? { fx_json:tx.fx_json } : {}),
     category_id: tx.category_id,
     parent_id: tx.parent_category_id,
     account_id: tx.account_id,

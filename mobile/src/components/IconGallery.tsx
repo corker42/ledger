@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 import React, { useState } from 'react';
 import {View,Pressable,Text} from 'react-native';
 import {usePalette} from '../store/AppContext';
@@ -21,7 +22,7 @@ const hints:Record<string,string>={
  wifi:'网络宽带',people:'朋友聚会社交',heart:'恋爱约会',musical:'音乐',brush:'绘画',pencil:'文具',business:'工作办公楼',
  bag:'购物包包',cart:'购物超市',leaf:'绿植花草',briefcase:'工作工资',trending:'投资理财',time:'时间加班',sparkles:'美妆护肤',
  key:'钥匙租房',hammer:'维修',build:'修理',trophy:'奖金奖杯',boat:'船旅行',flower:'花',headset:'耳机音乐',storefront:'店铺副业',
- earth:'旅游旅行',shield:'保险',calendar:'日历',cog:'设置',pricetag:'标签',videocam:'视频',sunny:'晴天',rainy:'下雨',
+ earth:'旅游旅行',shield:'保险',calendar:'日历',cog:'设置',pricetag:tr('标签', 'Tags'),videocam:'视频',sunny:'晴天',rainy:'下雨',
  baseball:'棒球',basketball:'篮球运动',football:'足球运动',watch:'手表',desktop:'台式电脑',schoolbag:'书包',cut:'理发',watermelon:'西瓜',
  trainspotting:'轨道',print:'打印',document:'文档',chatbubble:'聊天微信',construct:'维修',medical:'医疗药品',speedometer:'加油油费',
 };
@@ -35,13 +36,13 @@ export function IconGallery({value,select}:{value:string;select:(key:string)=>vo
  return <View style={{gap:9}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
     <IconCircle name={value} color={p.primary} size={32}/>
-    <Text style={{color:p.text,fontSize:15,fontWeight:'600'}}>分类图标 · {result.length}</Text>
-    <Text style={{color:p.textSecondary,fontSize:12,marginLeft:'auto'}}>{!term&&page===0?'主题精选':(page+1)+' / '+max}</Text>
+    <Text style={{color:p.text,fontSize:15,fontWeight:'600'}}>{tr('分类图标 ·', 'Icons ·')} {result.length}</Text>
+    <Text style={{color:p.textSecondary,fontSize:12,marginLeft:'auto'}}>{!term&&page===0?tr('主题精选', 'Featured'):(page+1)+' / '+max}</Text>
    </View>
-   <Input value={q} onChangeText={v=>{search(v);jump(0);}} placeholder="搜索咖啡、地铁、宠物或英文图标名"/>
+   <Input value={q} onChangeText={v=>{search(v);jump(0);}} placeholder={tr('搜索咖啡、地铁、宠物或英文图标名', 'Search icons by name, e.g. cafe or subway')}/>
    <View style={{flexDirection:'row',flexWrap:'wrap'}}>
     {result.slice(page*size,page*size+size).map(key=><Pressable key={key}
-      accessibilityRole="button" accessibilityLabel={hints[key]||key} accessibilityState={{selected:value===key}}
+      accessibilityRole="button" accessibilityLabel={tr(hints[key]||key, key.replace(/-/g, ' '))} accessibilityState={{selected:value===key}}
       style={{width:'16.66%',alignItems:'center',paddingVertical:6,backgroundColor:value===key?p.primarySoft:'transparent',
        borderRadius:12,borderWidth:1.5,borderColor:value===key?p.primary:'transparent'}} onPress={()=>select(key)}>
       <IconCircle name={key} color={p.primary} size={34}/>
@@ -49,11 +50,11 @@ export function IconGallery({value,select}:{value:string;select:(key:string)=>vo
         <Icon name="checkmark-circle" size={15} color={p.primary}/></View>:null}
     </Pressable>)}
    </View>
-   {!result.length?<Text style={{color:p.textSecondary}}>没有匹配的图标，试试更短的关键词。</Text>:null}
+   {!result.length?<Text style={{color:p.textSecondary}}>{tr('没有匹配的图标，试试更短的关键词。', 'No icons found. Try fewer letters.')}</Text>:null}
    {max>1?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-    <Chip label="上一页" onPress={()=>jump((page+max-1)%max)}/>
+    <Chip label={tr('上一页', 'Previous')} onPress={()=>jump((page+max-1)%max)}/>
     <Text style={{color:p.textSecondary}}>{page+1} / {max}</Text>
-    <Chip label="下一页" onPress={()=>jump((page+1)%max)}/>
+    <Chip label={tr('下一页', 'Next')} onPress={()=>jump((page+1)%max)}/>
    </View>:null}
  </View>;
 }

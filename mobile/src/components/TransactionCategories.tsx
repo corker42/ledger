@@ -1,3 +1,4 @@
+import { t as tr, label as displayName } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import type { CategoryNode } from '../db/types';
@@ -72,17 +73,17 @@ export function TransactionCategories({ type, roots, path, choose, created, reve
               offsets.current.set(n.id, event.nativeEvent.layout);
               if (n.id === root?.id) focusTab(n.id, false);
             }}>
-              <Chip label={n.name} icon={n.icon} active={path[0]?.id === n.id}
+              <Chip label={displayName(n.name)} icon={n.icon} active={path[0]?.id === n.id}
                 style={[{ minHeight: 38 }, !path.length && root === n && { borderWidth: 1, borderColor: p.primary }]}
                 onPress={() => choose(n.id)} />
             </View>
           ))}
         </ScrollView>
-        <Pressable accessibilityRole="button" accessibilityLabel="新增一级分类" onPress={() => add([])}
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('新增一级分类', 'Add category')} onPress={() => add([])}
           style={{ minWidth: 40, height: 40, borderRadius: 20, backgroundColor: p.primarySoft,
             alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }}>
           <Icon name="add" size={21} color={p.primary} />
-          {!root && <Text style={{ color: p.primary, marginRight: 12 }}>新增一级分类</Text>}
+          {!root && <Text style={{ color: p.primary, marginRight: 12 }}>{tr('新增一级分类', 'Add category')}</Text>}
         </Pressable>
       </View>
       {root && (
@@ -98,18 +99,18 @@ export function TransactionCategories({ type, roots, path, choose, created, reve
                   width: '25%', alignItems: 'center', paddingVertical: 6, opacity: pressed ? 0.65 : 1,
                 })}>
                 <IconCircle name={n.icon} size={40} color={active ? p.onPrimary : n.color} bg={active ? p.primary : undefined} />
-                <Text numberOfLines={1} style={{ ...typography.caption, marginTop: 4,
-                  color: active ? p.text : p.textSecondary, fontWeight: active ? '700' : '400' }}>{n.name}</Text>
+                <Text numberOfLines={2} style={{ textAlign:'center', ...typography.caption, marginTop: 4,
+                  color: active ? p.text : p.textSecondary, fontWeight: active ? '700' : '400' }}>{displayName(n.name)}</Text>
               </Pressable>
             );
           })}
-          <Pressable accessibilityRole="button" accessibilityLabel={'在' + root.name + '下新增二级分类'}
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('在' + root.name + '下新增二级分类', 'Add a subcategory to ' + displayName(root.name))}
             onPress={() => add([root])} style={{ width: '25%', alignItems: 'center', paddingVertical: 6 }}>
             <View style={{ height: 40, width: 40, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed',
               borderColor: p.primary, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="add" size={22} color={p.primary} />
             </View>
-            <Text style={{ ...typography.caption, color: p.textSecondary, marginTop: 4 }}>自定义</Text>
+            <Text style={{ ...typography.caption, color: p.textSecondary, marginTop: 4 }}>{tr('自定义', 'Custom')}</Text>
           </Pressable>
         </View>
       )}
@@ -117,18 +118,18 @@ export function TransactionCategories({ type, roots, path, choose, created, reve
         <View style={{ marginHorizontal: 4, borderTopWidth: 1, borderTopColor: p.divider, marginTop: 4,
           paddingTop: spacing.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           {second.children.length > 0 && <>
-            <Chip label="通用" active={!third} onPress={() => choose(second.id)} style={{ minHeight: 36 }} />
+            <Chip label={tr('通用', 'General')} active={!third} onPress={() => choose(second.id)} style={{ minHeight: 36 }} />
             {second.children.map(n => (
-              <Chip key={n.id} label={n.name} icon={n.icon === second.icon ? undefined : n.icon}
+              <Chip key={n.id} label={displayName(n.name)} icon={n.icon === second.icon ? undefined : n.icon}
                 active={n.id === third?.id} onPress={() => choose(n.id)}
                 style={{ minHeight: 36, paddingHorizontal: 10, maxWidth: '100%' }} />
             ))}
           </>}
-          <Pressable accessibilityLabel={'在' + second.name + '下新增三级分类'} accessibilityRole="button"
+          <Pressable accessibilityLabel={tr('在' + second.name + '下新增三级分类', 'Add a subcategory to ' + displayName(second.name))} accessibilityRole="button"
             onPress={() => add([root, second])}
             style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, minHeight: 36, gap: 3 }}>
             <Icon name="add-circle-outline" size={16} color={p.primary} />
-            <Text style={{ ...typography.caption, color: p.primary }}>{second.children.length ? '自定义' : '新增三级分类'}</Text>
+            <Text style={{ ...typography.caption, color: p.primary }}>{second.children.length ? tr('自定义', 'Custom') : tr('新增三级分类', 'Add subcategory')}</Text>
           </Pressable>
         </View>
       )}

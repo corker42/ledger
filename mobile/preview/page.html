@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'">
+<title>台账 · 另一天 2.3.0</title>
+<link rel="icon" href="data:image/png;base64,__DAYPRINT_MARK__">
+<style>
+@font-face{font-family:Ionicons;src:url(data:font/ttf;base64,__IONICONS_FONT__) format('truetype')}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{font:15px "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+button,input,select{color:inherit;font:inherit;cursor:pointer}
+button,select{background:none;border:0}
+button{padding:0}
+button:hover{opacity:.82}button:disabled{opacity:.48}
+button:focus-visible,div[role]:focus-visible,select:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+svg{display:block}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:var(--line)}
+main{height:100%;display:flex;justify-content:center;align-items:center;gap:clamp(36px,7vw,122px);background:color-mix(in srgb,var(--bg) 76%,var(--pressed));color:var(--fg)}
+aside{width:clamp(320px,33vw,405px);max-height:100%;overflow-y:auto;padding:25px 8px}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700}
+.brand span{margin-left:auto;font-size:13px;color:var(--sub);font-weight:500}
+h1,h2{font-size:17px;line-height:1.4;margin:32px 0 14px}
+h2{margin:8px 0 16px}
+.worlds,.actions{display:flex;align-items:stretch;justify-content:space-between;gap:4px}
+.worlds button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:calc(var(--r)*.7);padding:10px 1px;border:1px solid transparent}
+.worlds img{object-fit:contain}
+.worlds span{font-size:12px;white-space:nowrap}
+.worlds button[aria-pressed="true"]{background:var(--card);border-color:var(--primary);color:var(--primary);font-weight:700}
+.settings{margin:16px 0 6px}
+.settings label{display:flex;align-items:center;justify-content:space-between;min-height:49px;border-bottom:1px solid var(--line)}
+.settings select{color:var(--sub);text-align:right;max-width:64%;padding:8px 1px;outline-offset:1px}
+.settings option{background:var(--card);color:var(--fg)}
+.settings input{accent-color:var(--primary)}
+.actions button{min-height:44px;color:var(--primary);font-size:14px}
+.guide,.layer p{font-size:14px;line-height:1.8;margin:20px 0 0;color:var(--sub)}
+footer{color:var(--sub);font-size:12.5px;line-height:1.8;margin-top:24px}
+.stage{width:min(416px,46vw);height:min(874px,94dvh);background:var(--bg);padding:7px;border:1px solid var(--line);border-radius:34px;box-shadow:0 25px 64px -22px color-mix(in srgb,var(--fg) 19%,transparent)}
+.panel{border-radius:27px;overflow:hidden;display:flex;flex-direction:column;height:100%;position:relative}
+.panel>div{flex:1;min-height:0}
+.experience{flex-direction:column}
+.experience [dir],.experience input{font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif!important}
+.experience .ion{font-family:Ionicons!important;line-height:1;display:inline-flex;justify-content:center;align-items:center;flex-shrink:0}
+.layer{position:absolute;inset:0;padding:22px 16px;overflow:auto;background:var(--bg);display:flex;flex-direction:column}
+.layer .back{flex:none;background:var(--primary);color:var(--ink);margin-top:20px;border-radius:var(--r);padding:13px 15px;font-weight:600}
+@media(max-width:760px){aside{display:none}main{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}.stage{width:min(100%,510px);height:100%;box-shadow:none;border:0;border-radius:0;padding:0}.panel{border-radius:0}}
+@media(max-width:350px){.worlds span{font-size:11px}.worlds{gap:1px}.layer{padding:15px 10px}}
+</style></head><body><div id="root"></div><!--bundle--></body></html>

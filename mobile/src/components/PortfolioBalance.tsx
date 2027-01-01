@@ -1,3 +1,5 @@
+import {currencyLabel} from '../i18n';
+import { t as tr, label as displayLabel } from '../i18n';
 import React, { useRef, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { useApp } from '../store/AppContext';
@@ -26,26 +28,26 @@ export function BalanceTrend({accountId = null}: {accountId?:number | null}) {
   const navigate = (v: string) => { setDate(undefined); setSelectedMonth(v); };
   const label = {...typography.caption,color:p.textSecondary};
   return <Card style={{gap:10}}>
-    <SectionHeader title={accountId == null ? '净资产变化' : '每日余额'}
-      action="本月" onAction={() => navigate(currentMonthStr())}/>
+    <SectionHeader title={accountId == null ? tr("净资产变化", "Net worth trend") : tr("每日余额", "Daily balance")}
+      action={tr("本月", "This month")} onAction={() => navigate(currentMonthStr())}/>
     <View style={{flexDirection:'row',gap:8,alignItems:'center',justifyContent:'space-between'}}>
-      <Chip label="上月" icon="chevron-back" onPress={()=>navigate(shiftMonth(selectedMonth,-1))}/>
+      <Chip label={tr("上月", "Previous")} icon="chevron-back" onPress={()=>navigate(shiftMonth(selectedMonth,-1))}/>
       <Text style={{...typography.bodyStrong,color:p.text}}>{selectedMonth}</Text>
-      <Chip label="下月" icon="chevron-forward" onPress={()=>navigate(shiftMonth(selectedMonth,1))}/>
+      <Chip label={tr("下月", "Next")} icon="chevron-forward" onPress={()=>navigate(shiftMonth(selectedMonth,1))}/>
     </View>
-    {hideAmount ? <Text style={label}>金额已隐藏</Text> : history.error ?
-      <Button title="读取失败，点此重试" onPress={history.reload}/> : !selected ?
-      <Text style={label}>正在整理余额…</Text> : <>
+    {hideAmount ? <Text style={label}>{tr("金额已隐藏", "Amounts hidden")}</Text> : history.error ?
+      <Button title={tr("读取失败，点此重试", "Could not load. Tap to retry.")} onPress={history.reload}/> : !selected ?
+      <Text style={label}>{tr("正在整理余额…", "Calculating balances…")}</Text> : <>
         <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-          <Text style={label}>{selected.date} 日末</Text>
+          <Text style={label}>{selected.date} {tr("日末", "Closing")}</Text>
           <Money type="plain" symbol cents={selected.balance}/>
         </View>
         <View onLayout={event=>setWidth(event.nativeEvent.layout.width)}>
           {width>0 && high!==low ? <AreaChart width={width} height={120} color={p.primary} points={points}
             selectedKey={selected.date} onSelect={setDate}/> :
-            <Text style={label}>{data.length===1?'仅有一天数据':'本月余额暂无变化'}</Text>}
+            <Text style={label}>{data.length===1?tr("仅有一天数据", "One day of data"):tr("本月余额暂无变化", "No balance changes this month")}</Text>}
         </View>
-        <Text style={{...typography.micro,color:p.textTertiary}}>按当前账户初始余额和各日已入账变动回算，含手动核对与持仓估值。</Text>
+        <Text style={{...typography.micro,color:p.textTertiary}}>{tr("按当前账户初始余额和各日已入账变动回算，含手动核对与持仓估值。", "Based on the starting balance and confirmed changes, including reconciliations and valuations.")}</Text>
       </>}
   </Card>;
 }
@@ -60,7 +62,7 @@ export function ReconcileSheet({account, close}: {account:AccountWithPending; cl
   let target: number | null = null;
   try { target = (negative ? -1 : 1) * numberUnits(input); } catch { /* 输入完成后再显示差额。 */ }
   const submit = async () => {
-    if (target == null) return setError('请输入金额，最多保留两位小数。');
+    if (target == null) return setError(tr("请输入金额，最多保留两位小数。", "Enter an amount with up to two decimal places."));
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -69,24 +71,24 @@ export function ReconcileSheet({account, close}: {account:AccountWithPending; cl
       refresh();
       close();
     } catch (err) {
-      setError(err instanceof Error && /^[\u4e00-\u9fff]/.test(err.message) ? err.message : '无法核对，请稍后重试。');
+      setError(err instanceof Error && /^[\u4e00-\u9fff]/.test(err.message) ? err.message : tr("无法核对，请稍后重试。", "Could not reconcile. Try again later."));
     } finally {
       setBusy(false);
       lock.current = false;
     }
   };
-  return <Sheet visible onClose={()=>{if(!lock.current) close();}} title="核对余额">
+  return <Sheet visible onClose={()=>{if(!lock.current) close();}} title={tr("核对余额", "Reconcile")}>
     <View style={{paddingHorizontal:spacing.lg,gap:spacing.md,paddingBottom:10}}>
-      <Text style={{...typography.bodyStrong,color:p.text}}>{account.name}　账面 {formatMoney(account.balance,{symbol:true})}</Text>
+      <Text style={{...typography.bodyStrong,color:p.text}}>{displayLabel(account.name)}　{tr("账面", "Recorded")} {formatMoney(account.balance,{symbol:true})}</Text>
       <View style={{flexDirection:'row',gap:8}}>
-        <Chip label="正余额" active={!negative} onPress={()=>setNegative(false)}/>
-        <Chip label="负余额 · 欠款" active={negative} onPress={()=>setNegative(true)}/>
+        <Chip label={tr("正余额", "Positive")} active={!negative} onPress={()=>setNegative(false)}/>
+        <Chip label={tr("负余额 · 欠款", "Negative · Debt")} active={negative} onPress={()=>setNegative(true)}/>
       </View>
-      <Input placeholder="实际余额（元）" keyboardType="decimal-pad" autoFocus value={input} onChangeText={v=>{setInput(v);setError('');}}/>
-      {target!=null && <Text style={{...typography.bodyStrong,color:p.primary}}>差额 {formatMoney(target-account.balance,{sign:true,symbol:true})}</Text>}
-      <Text style={{...typography.caption,color:p.textSecondary}}>仅调整该账户，所有账本的日常收支和预算不变。可在账户详情撤销最近一次核对。</Text>
+      <Input placeholder={currencyLabel("实际余额（元）", "Actual balance (CNY)")} keyboardType="decimal-pad" autoFocus value={input} onChangeText={v=>{setInput(v);setError('');}}/>
+      {target!=null && <Text style={{...typography.bodyStrong,color:p.primary}}>{tr("差额", "Difference")} {formatMoney(target-account.balance,{sign:true,symbol:true})}</Text>}
+      <Text style={{...typography.caption,color:p.textSecondary}}>{tr("仅调整该账户，所有账本的日常收支和预算不变。可在账户详情撤销最近一次核对。", "Only this account changes. Income, expenses and budgets stay the same. You can undo the latest adjustment.")}</Text>
       {!!error && <Text style={{color:p.danger}}>{error}</Text>}
-      <Button title={target===account.balance?'余额一致':'确认调整'} disabled={target===account.balance}
+      <Button title={target===account.balance?tr("余额一致", "Balances match"):tr("确认调整", "Adjust balance")} disabled={target===account.balance}
         loading={busy} onPress={submit}/>
     </View>
   </Sheet>;
@@ -96,19 +98,19 @@ export function EventHistory({id}: {id:number}) {
   const {palette:p, refresh, hideAmount} = useApp();
   const events = useQuery(()=>accountEvents(id),[id]);
   const [expanded,setExpanded] = useState(false);
-  if (events.error) return <Button title="核对记录读取失败，点此重试" onPress={events.reload}/>;
+  if (events.error) return <Button title={tr("核对记录读取失败，点此重试", "Could not load adjustments. Tap to retry.")} onPress={events.reload}/>;
   if (!events.data?.length) return null;
   const latest = events.data[0];
-  const undo = () => Alert.alert('撤销最近一次核对？','仅移除本次差额。之后的账单会保留。',[
-    {text:'取消',style:'cancel'},
-    {text:'撤销',onPress:async()=>{
+  const undo = () => Alert.alert(tr("撤销最近一次核对？", "Undo the last adjustment?"),tr("仅移除本次差额。之后的账单会保留。", "Later entries will remain unchanged."),[
+    {text:tr("取消", "Cancel"),style:'cancel'},
+    {text:tr("撤销", "Undo"),onPress:async()=>{
       try { await undoReconciliation(id,latest.id); }
-      catch { Alert.alert('记录已变化，请再次核对。'); }
+      catch { Alert.alert(tr("记录已变化，请再次核对。", "Entries changed. Reconcile again.")); }
       refresh();
     }},
   ]);
   return <Card style={{gap:9}}>
-    <SectionHeader title="核对与估值" action={!latest.holding_id ? '撤销核对' : undefined} onAction={undo}/>
+    <SectionHeader title={tr("核对与估值", "Adjustments")} action={!latest.holding_id ? tr("撤销核对", "Undo") : undefined} onAction={undo}/>
     {events.data.slice(0,expanded ? 50 : 3).map(e=>
       <View key={e.id} style={{flexDirection:'row',gap:6,alignItems:'center'}}>
         <View style={{flex:1}}>
@@ -117,6 +119,6 @@ export function EventHistory({id}: {id:number}) {
         </View>
         <Text style={{...typography.bodyStrong,color:p.text}}>{hideAmount?'****':formatMoney(e.delta,{sign:true})}</Text>
       </View>)}
-    {events.data.length>3 && <Button variant="ghost" title={expanded?'收起':'查看更多 · 最近 50 条'} onPress={()=>setExpanded(!expanded)}/>}
+    {events.data.length>3 && <Button variant="ghost" title={expanded?tr("收起", "Hide"):tr("查看更多 · 最近 50 条", "Show latest 50")} onPress={()=>setExpanded(!expanded)}/>}
   </Card>;
 }

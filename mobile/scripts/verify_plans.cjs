@@ -27,6 +27,7 @@ function load(file) {
   });
   new Function('require', 'exports', outputText)(id => {
     if (id === '../db') return { getDb: async () => adapter };
+    if (id === '../i18n') return load('i18n');
     if (id === '../utils/format') return load('utils/format');
     if (id === 'date-fns') return require(id);
     throw Error('Unexpected dependency ' + id);

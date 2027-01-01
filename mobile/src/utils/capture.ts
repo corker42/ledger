@@ -1,6 +1,8 @@
 import { parseDateTime, parseAmountCents } from './importer';
 
 const paidLabel = /^(?:本次|本单|用户|买家|顾客|最终)?(?:实付款?(?:金额)?|实际(?:付款|支付)(?:金额)?|已付金额|支付金额|付款金额)[：:\s]*(.*)$/;
+const paidEnglish = /^(?:total paid|amount paid|paid|payment amount|paid amount)\b[\s:：]*(.*)$/i;
+const totalEnglish = /^(?:grand total|total)\b[\s:：]*(.*)$/i;
 const totalLabel = /^(?:价税合计(?:[（(]小写[）)])?|合计金额|小写|合计|金额)[：:\s]*(.*)$/;
 const merchantLabel = /^(?:收款方|商[户戶]全[称稱]|商家名[称稱]|交易[对對]方|收款商[户戶]|商[户戶]名[称稱]|[销銷]售方名[称稱]|商家)[：:\s]*(.*)$/;
 const productLabel = /^商品[说說]明[：:\s]*(.*)$/;
@@ -9,7 +11,7 @@ const fullDate = /\d{4}[-年/.]\d{1,2}[-月/.]\d{1,2}/;
 const grossOrDiscount = /^订单金额|优惠|折扣|立减|满减|减免|抵扣|已省|立省|红包/;
 
 function receiptCents(value: string, source: 'text' | 'image') {
-  const match = /^(?:[-−]\s*)?[¥￥]?\s*([\d.,]+)\s*元?$/.exec(value);
+  const match = /^(?:[-−]\s*)?(?:[¥￥$£€]|CNY|RMB|USD|EUR|GBP|人民币)?\s*([\d.,]+)\s*(?:元|美元|欧元|英镑|CNY|RMB|USD|EUR|GBP)?$/i.exec(value);
   if (!match) return null;
   let number = match[1];
   // 不能直接交给 CSV 的去逗号逻辑。18,50 是小数，单独的 1,234 有歧义。
@@ -23,9 +25,9 @@ function receiptCents(value: string, source: 'text' | 'image') {
 
 function fieldValue(match: RegExpMatchArray, next: string) {
   if (match[1]) return match[1].slice(0, 80);
-  if (paidLabel.test(next) || totalLabel.test(next) || merchantLabel.test(next) ||
+  if (paidLabel.test(next) || paidEnglish.test(next) || totalEnglish.test(next) || totalLabel.test(next) || merchantLabel.test(next) ||
       productLabel.test(next) || paymentTime.test(next) || grossOrDiscount.test(next) ||
-      /^(?:订单号|流水号|取餐|[¥￥])|^[\d.,元]+$|^[^：:]{1,12}[：:]/.test(next)) return '';
+      /^(?:订单号|流水号|取餐|[¥￥$€£])|^[\d.,元]+$|^[^：:]{1,12}[：:]/.test(next)) return '';
   return next.slice(0, 80);
 }
 
@@ -47,11 +49,11 @@ export function paymentDraft(raw: string, source: 'text' | 'image' = 'text') {
   let timePriority = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i], next = lines[i + 1] ?? '';
-    const payment = line.match(paidLabel);
-    const label = payment ?? line.match(totalLabel);
+    const payment = line.match(paidLabel) ?? line.match(paidEnglish);
+    const label = payment ?? line.match(totalLabel) ?? line.match(totalEnglish);
     if (label) {
       (payment ? paid : other).add(receiptCents(label[1] || next, source));
-    } else if (/^(?:[-−]\s*)?[¥￥]|^[-−]\s*\d+\.\d\d$/.test(line)) {
+    } else if (/^(?:[-−]\s*)?(?:[¥￥$€£]|(?:CNY|USD|EUR|GBP|RMB)\s*\d)|^[-−]\s*\d+\.\d\d$/i.test(line)) {
       other.add(receiptCents(line, source));
     }
     const seller = line.match(merchantLabel), product = line.match(productLabel);
@@ -67,7 +69,7 @@ export function paymentDraft(raw: string, source: 'text' | 'image' = 'text') {
   }
   const pool = paid.size ? paid : other;
   // 订单金额可能是优惠前原价。缺失实付时，即使只有一个订单价也不代填。
-  const uncertain = !paid.size && lines.some(line => grossOrDiscount.test(line));
+  const uncertain = !paid.size && lines.some(line => grossOrDiscount.test(line) || /^(?:discount|order total|coupon|saved)\b/i.test(line));
   const amount = !uncertain && pool.size === 1 ? [...pool][0] : null;
   return { amount, merchant:merchant || description, when };
 }

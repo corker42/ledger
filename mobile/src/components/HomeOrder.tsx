@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -9,14 +10,14 @@ import { spacing, typography } from '../theme/tokens';
 import { Button, Card, Icon, Sheet } from './ui';
 
 const labels = {
-  shortcuts: '快捷记账',
-  recent: '最近账单',
-  assets: '净资产',
-  budget: '本月预算',
-  notices: '待确认与周期提醒',
-  links: '周期、存钱罐与导入',
-  chart: '支出构成',
-  tools: '常用工具',
+  shortcuts: () => tr("快捷记账", "Quick entry"),
+  recent: () => tr("最近账单", "Recent entries"),
+  assets: () => tr("净资产", "Net worth"),
+  budget: () => tr("本月预算", "Monthly budget"),
+  notices: () => tr("待确认与周期提醒", "Pending and recurring"),
+  links: () => tr("周期、存钱罐与导入", "Recurring, savings and import"),
+  chart: () => tr("支出构成", "Spending breakdown"),
+  tools: () => tr("常用工具", "Tools"),
 };
 type Block = keyof typeof labels;
 type Item = { id: Block; visible: boolean };
@@ -48,11 +49,11 @@ function QuickTools() {
   const p = usePalette();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const shortcuts = [
-    ['分期借还', 'calendar-outline', () => nav.navigate('Plans')],
-    ['退款报销', 'return-up-back-outline', () => nav.navigate('Claims')],
-    ['购物清单', 'bag-handle-outline', () => nav.navigate('Wishes')],
-    ['生活回忆', 'images-outline', () => nav.navigate('Memories')],
-    ['模板', 'copy-outline', () => nav.navigate('Templates')],
+    [tr("分期借还", "Loans"), 'calendar-outline', () => nav.navigate('Plans')],
+    [tr("退款报销", "Refunds"), 'return-up-back-outline', () => nav.navigate('Claims')],
+    [tr("购物清单", "Shopping"), 'bag-handle-outline', () => nav.navigate('Wishes')],
+    [tr("生活回忆", "Memories"), 'images-outline', () => nav.navigate('Memories')],
+    [tr("模板", "Templates"), 'copy-outline', () => nav.navigate('Templates')],
   ] as const;
   return <Card style={{ marginHorizontal: spacing.lg, marginVertical: spacing.md, padding: 8 }}>
     <View style={{ flexDirection: 'row' }}>
@@ -116,15 +117,15 @@ export default function HomeOrder({ cards, onOpenChange }: { cards: Cards; onOpe
       onOpenChange(true);
     }} style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 16, minHeight: 48 }}>
       <Icon name="options-outline" size={17} color={p.textSecondary} />
-      <Text style={{ ...typography.caption, color: p.textSecondary }}>自定义首页</Text>
+      <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr("自定义首页", "Customize Home")}</Text>
     </Pressable>
-    {draft && <Sheet visible onClose={close} title="自定义首页"
+    {draft && <Sheet visible onClose={close} title={tr("自定义首页", "Customize Home")}
       right={<Pressable onPress={save} disabled={busy} hitSlop={10}>
-        <Text style={{ ...typography.bodyStrong, color: p.primary }}>{busy ? '保存中' : '保存'}</Text>
+        <Text style={{ ...typography.bodyStrong, color: p.primary }}>{busy ? tr("保存中", "Saving") : tr("保存", "Save")}</Text>
       </Pressable>}>
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: 8, gap: 5 }}>
         <Text style={{ ...typography.caption, color: p.textSecondary, lineHeight: 19, marginBottom: 6 }}>
-          按箭头调整顺序，点名称显示或隐藏。账本、收支和「记一笔」始终保留。
+          {tr("按箭头调整顺序，点名称显示或隐藏。账本、收支和「记一笔」始终保留。", "Use arrows to reorder. Tap a name to show or hide it. The ledger, totals and Add entry stay visible.")}
         </Text>
         {draft.map(({ id, visible }, i) => (
           <View key={id} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: p.divider }}>
@@ -132,11 +133,11 @@ export default function HomeOrder({ cards, onOpenChange }: { cards: Cards; onOpe
               onPress={() => setDraft(draft.map(item => item.id === id ? { ...item, visible: !visible } : item))}
               style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 46, alignItems: 'center' }}>
               <Icon name={visible ? 'checkmark-circle' : 'ellipse-outline'} size={21} color={visible ? p.primary : p.textTertiary} />
-              <Text style={{ ...typography.body, flex: 1, color: visible ? p.text : p.textSecondary }}>{labels[id]}</Text>
+              <Text style={{ ...typography.body, flex: 1, color: visible ? p.text : p.textSecondary }}>{labels[id]()}</Text>
             </Pressable>
             {[-1, 1].map(step => {
               const disabled = !draft[i + step] || busy;
-              return <Pressable key={step} accessibilityRole="button" accessibilityLabel={(step < 0 ? '上移' : '下移') + labels[id]}
+              return <Pressable key={step} accessibilityRole="button" accessibilityLabel={(step < 0 ? tr("上移", "Move up ") : tr("下移", "Move down ")) + labels[id]()}
                 accessibilityState={{ disabled }} disabled={disabled} onPress={() => move(i, step)}
                 style={{ alignItems: 'center', justifyContent: 'center', width: 44, height: 44, opacity: disabled ? 0.24 : 1 }}>
                 <Icon name={step < 0 ? 'arrow-up' : 'arrow-down'} size={19} color={p.primary} />
@@ -144,8 +145,8 @@ export default function HomeOrder({ cards, onOpenChange }: { cards: Cards; onOpe
             })}
           </View>
         ))}
-        {error && <Text accessibilityLiveRegion="polite" style={{ ...typography.caption, color: p.danger }}>保存失败，调整仍在，请重试。</Text>}
-        <Button variant="ghost" disabled={busy} title="恢复默认布局" onPress={() => setDraft(defaults())} />
+        {error && <Text accessibilityLiveRegion="polite" style={{ ...typography.caption, color: p.danger }}>{tr("保存失败，调整仍在，请重试。", "Could not save. Try again to keep these changes.")}</Text>}
+        <Button variant="ghost" disabled={busy} title={tr("恢复默认布局", "Restore default layout")} onPress={() => setDraft(defaults())} />
       </View>
     </Sheet>}
   </>;

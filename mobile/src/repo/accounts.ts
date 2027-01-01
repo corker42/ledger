@@ -10,7 +10,7 @@ const BALANCE_SQL = `
             WHERE t.account_id = a.id AND t.status = 'done' AND t.type = 'income'), 0)
   - IFNULL((SELECT SUM(t.amount) FROM transactions t
             WHERE t.account_id = a.id AND t.status = 'done' AND t.type = 'expense'), 0)
-  + IFNULL((SELECT SUM(t.amount) FROM transactions t
+  + IFNULL((SELECT SUM(COALESCE(t.credited,t.amount)) FROM transactions t
             WHERE t.to_account_id = a.id AND t.status = 'done' AND t.type = 'transfer'), 0)
   - IFNULL((SELECT SUM(t.amount) FROM transactions t
             WHERE t.account_id = a.id AND t.status = 'done' AND t.type = 'transfer'), 0)
@@ -117,13 +117,15 @@ export async function deleteAccount(id: number): Promise<void> {
   const db = await getDb();
   const result = await db.runAsync(
     `DELETE FROM accounts WHERE id=?
+     AND NOT EXISTS (SELECT 1 FROM transactions WHERE credited IS NOT NULL
+                     AND (account_id=accounts.id OR to_account_id=accounts.id))
      AND NOT EXISTS (SELECT 1 FROM holdings WHERE account_id=accounts.id)
      AND NOT EXISTS (SELECT 1 FROM bill_plans p
        LEFT JOIN bill_plan_entries e ON e.plan_id=p.id
        LEFT JOIN transactions t ON t.id=e.tx_id
        WHERE p.other_id=accounts.id OR p.account_id=accounts.id
           OR t.account_id=accounts.id OR t.to_account_id=accounts.id)`, [id]);
-  if (!result.changes) throw Error('该账户关联了持仓或还款计划，请保留账户或设置为隐藏。');
+  if (!result.changes) throw Error('该账户关联了持仓或还款计划，或有充值流水，请保留账户或设置为隐藏。');
 }
 
 /** 净资产：只统计勾选了「计入净资产」的账户 */

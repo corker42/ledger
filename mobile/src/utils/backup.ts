@@ -29,9 +29,9 @@ async function copy(src:Stream,dest:Stream,len:number){
   return sum;
 }
 
-export async function packBackup(bytes:Uint8Array,names:string[]) {
+export async function packBackup(bytes:Uint8Array,names:string[],currency='CNY') {
   if(bytes.length>128*1024*1024)throw Error('数据库超过单次归档上限，请先导出流水');
-  const archive=new File(Paths.cache,'台账备份_'+todayStr()+'.tzb');
+  const archive=new File(Paths.cache,'台账备份_'+currency+'_'+todayStr()+'.tzb');
   archive.create({overwrite:true});
   const out=archive.open();
   try{

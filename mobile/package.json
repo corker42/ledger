@@ -1,10 +1,11 @@
 {
   "name": "taizhang",
-  "version": "1.8.0",
+  "version": "2.3.0",
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.18",
     "@expo/vector-icons": "^15.1.1",
+    "@openuidev/lang-core": "1.3.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.22.0",
     "@react-navigation/native": "^7.5.2",
@@ -27,10 +28,12 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
-    "react-native-web": "^0.21.4"
+    "react-native-web": "^0.21.4",
+    "zod": "4"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "rolldown": "1.3.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -42,7 +45,12 @@
     "verify:sql": "node scripts/verify_sql.mjs",
     "verify:logic": "node scripts/verify_logic.mjs",
     "verify:props": "node scripts/verify_props.mjs",
-    "verify": "npm run typecheck && npm run verify:sql && npm run verify:logic && npm run verify:props && node scripts/verify_capture.cjs && node scripts/verify_receipt.cjs && node scripts/verify_settlements.cjs && node scripts/verify_holiday.cjs && node scripts/verify_year.cjs && node scripts/verify_swipe.cjs && node scripts/verify_tree.cjs && node scripts/verify_undo.cjs && node scripts/verify_motion.cjs && node scripts/verify_annual.cjs && node scripts/verify_plans.cjs && node scripts/verify_claims.cjs && node scripts/verify_templates.cjs && node scripts/verify_portfolio.cjs && node scripts/verify_export.cjs && node scripts/verify_companion.cjs && node scripts/verify_life.cjs && node scripts/verify_lock.cjs"
+    "verify": "npm run typecheck && npm run verify:sql && npm run verify:logic && npm run verify:props && node scripts/verify_capture.cjs && node scripts/verify_receipt.cjs && node scripts/verify_settlements.cjs && node scripts/verify_holiday.cjs && node scripts/verify_year.cjs && node scripts/verify_swipe.cjs && node scripts/verify_tree.cjs && node scripts/verify_undo.cjs && node scripts/verify_motion.cjs && node scripts/verify_annual.cjs && node scripts/verify_plans.cjs && node scripts/verify_claims.cjs && node scripts/verify_templates.cjs && node scripts/verify_portfolio.cjs && node scripts/verify_export.cjs && node scripts/verify_companion.cjs && node scripts/verify_life.cjs && node scripts/verify_lock.cjs && npm run verify:ask && npm run verify:v2 && npm run verify:day && npm run verify:speech",
+    "verify:speech": "node scripts/verify_speech.cjs && node scripts/verify_speech_ui.cjs",
+    "verify:ask": "node scripts/verify_explore.cjs && node scripts/verify_amap.cjs && node scripts/verify_answer.cjs && node scripts/verify_model.cjs && node scripts/verify_ask_english.cjs",
+    "verify:day": "node scripts/verify_day.cjs && node scripts/verify_pairs.cjs && node scripts/verify_together.cjs",
+    "verify:v2": "node scripts/verify_v2.cjs && node scripts/verify_currencies.cjs",
+    "preview:day": "node scripts/print_web.mjs"
   },
   "private": true
 }

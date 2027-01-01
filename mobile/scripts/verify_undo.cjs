@@ -20,6 +20,7 @@ function load(file) {
   });
   new Function('require', 'exports', outputText)(id => {
     if (id === '../db') return { getDb: async () => adapter };
+    if (id === '../i18n') return load('i18n');
     if (id === '../utils/format') return load('utils/format');
     if (id === 'date-fns') return require(id);
     throw Error('Unexpected import ' + id);
@@ -69,8 +70,11 @@ async function main() {
   await assert.rejects(tx.changeTxAmount(restored,8.5), RangeError);
   const race = await Promise.allSettled([tx.changeTxAmount(restored,900),tx.changeTxAmount(restored,900)]);
   assert.equal(race.filter(r => r.status === 'fulfilled').length,1);
+  // Force two edits inside the same clock tick even on a slow runner.
+  db.exec("UPDATE transactions SET updated_at='2099-02-03 04:05:06.789' WHERE id=1");
   const current = await tx.getTransaction(1);
   await tx.updateTransaction(1,{note:'新备注'});
+  assert.equal((await tx.getTransaction(1)).updated_at,'2099-02-03 04:05:06.790');
   await assert.rejects(tx.changeTxAmount(current,500), tx.AmountConflict);
   const moved = await tx.getTransaction(1);
   await tx.updateTransaction(1,{ledger_id:2});

@@ -1,4 +1,5 @@
 // UI 基础组件。所有颜色走 usePalette()，不写死色值。
+import { t } from '../i18n';
 import { FruitMark } from './FruitMark';
 import React from 'react';
 import {
@@ -300,6 +301,7 @@ export function Segmented<T extends string>({
   const p = usePalette();
   return (
     <View
+      accessibilityRole="tablist"
       style={[
         {
           flexDirection: 'row',
@@ -315,6 +317,9 @@ export function Segmented<T extends string>({
         return (
           <Pressable
             key={o.value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              aria-selected={active}
             onPress={() => onChange(o.value)}
             style={{
               flex: 1,
@@ -533,7 +538,7 @@ export function Skeleton({ height = 16, width = '100%', style }: { height?: numb
   );
 }
 
-export function Loading({ label = '加载中' }: { label?: string }) {
+export function Loading({ label = t('加载中','Loading') }: { label?: string }) {
   const p = usePalette();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
@@ -618,7 +623,7 @@ export function Input({
 /* ---------------- 底部面板 ---------------- */
 
 export function Sheet({
-  closeLabel = '取消',
+  closeLabel = t('取消','Cancel'),
   visible,
   onClose,
   title,
@@ -678,9 +683,9 @@ export function Sheet({
               }}
             >
               <Pressable onPress={onClose} hitSlop={10} style={{ width: 48 }}>
-                <Text style={{ ...typography.body, color: p.textSecondary }}>{closeLabel}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ ...typography.body, color: p.textSecondary }}>{closeLabel}</Text>
               </Pressable>
-              <Text style={{ ...typography.heading, color: p.text }}>{title}</Text>
+              <Text numberOfLines={2} adjustsFontSizeToFit style={{ ...typography.heading, color: p.text, flex:1, textAlign:'center' }}>{title}</Text>
               <View style={{ width: 48, alignItems: 'flex-end' }}>{right}</View>
             </View>
           ) : null}

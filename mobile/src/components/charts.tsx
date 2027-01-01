@@ -1,3 +1,4 @@
+import { label as displayLabel } from '../i18n';
 // 自绘图表（react-native-svg）。不依赖第三方图表库，样式完全可控。
 import React from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
@@ -446,7 +447,7 @@ export function RankBar({
               }}
             />
             <Text style={{ ...typography.body, color: p.text, flex: 1 }} numberOfLines={1}>
-              {it.name}
+              {displayLabel(it.name)}
             </Text>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ ...typography.bodyStrong, color: p.text, maxWidth: '44%', fontVariant: ['tabular-nums'] }}>
               {hideAmount ? '****' : formatMoney(it.amount)}

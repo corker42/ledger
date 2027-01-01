@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 // 首次进入等待 AppProvider 读完设置。后续锁定只遮盖编辑器，保留未保存的输入。
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
@@ -38,7 +39,7 @@ export function useLockGate(ready:boolean) {
         // 后台计时器可能被冻结，回到前台时校验并且只消费一次。
         const elapsed = Date.now() - pinTime;
         if (elapsed >= 0 && elapsed < PIN_RESUME_WINDOW_MS) admit();
-        else setError('验证已过期，请重新解锁');
+        else setError(tr("验证已过期，请重新解锁","Verification expired. Unlock again."));
       }
       setActive(foreground);
     };
@@ -64,7 +65,7 @@ export function useLockGate(ready:boolean) {
     pendingPin.current = null;
     setError('');
     try {
-      const result = await LocalAuthentication.authenticateAsync({promptMessage:'解锁台账'});
+      const result = await LocalAuthentication.authenticateAsync({promptMessage:tr("解锁台账","Unlock AskLedger")});
       if (!lockEnabled()) return;
       const state = AppState.currentState as string | null | undefined;
       if (result.success && Platform.OS === 'android' && state === 'background') {
@@ -73,12 +74,12 @@ export function useLockGate(ready:boolean) {
         return;
       }
       if (!result.success || state !== 'active') {
-        setError('未通过验证，轻触下方按钮重试');
+        setError(tr("未通过验证，轻触下方按钮重试","Authentication failed. Tap below to retry."));
         return;
       }
       admit();
     } catch {
-      setError('系统验证暂时不可用，请重试');
+      setError(tr("系统验证暂时不可用，请重试","Authentication unavailable. Please retry."));
     } finally {
       prompting.current = false;
     }
@@ -118,9 +119,9 @@ export default function LockScreen({ onUnlock, active, error }: {
       }}
     >
       <IconCircle name="finger-print" color={p.primary} size={88} iconSize={42} />
-      <Text style={{ ...typography.title, color: p.text, marginTop: spacing.xl }}>台账已锁定</Text>
+      <Text style={{ ...typography.title, color: p.text, marginTop: spacing.xl }}>{tr("台账已锁定","AskLedger is locked")}</Text>
       <Text style={{ ...typography.caption, color: p.textTertiary, marginTop: 8 }}>
-        {error || '使用系统身份验证解锁'}
+        {error || tr("使用系统身份验证解锁","Use device authentication to unlock")}
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -139,7 +140,7 @@ export default function LockScreen({ onUnlock, active, error }: {
         })}
       >
         <Icon name="lock-open-outline" size={18} color={p.onPrimary} />
-        <Text style={{ ...typography.bodyStrong, color: p.onPrimary }}>解锁</Text>
+        <Text style={{ ...typography.bodyStrong, color: p.onPrimary }}>{tr("解锁","Unlock")}</Text>
       </Pressable>
     </View>
   );

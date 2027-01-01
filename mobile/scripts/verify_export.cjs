@@ -8,7 +8,7 @@ function moduleOf(name){
   const {outputText}=ts.transpileModule(src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}});
   const out={};
   new Function('require','exports',outputText)(id=>{
-    if(id==='./csv')return moduleOf('csv');
+    if(['./csv','./money','./exchange'].includes(id))return moduleOf(id.slice(2));
     throw Error(id);
   },out);
   return out;
@@ -30,7 +30,14 @@ assert.equal(csv[1][12],input.place);
 assert.equal(csv[2][3],'0.01');
 assert.equal(csv[2][11],"'\t-1+1");
 assert.equal(csv[2][14],'待确认');
-const data=Buffer.from(xlsxBook(rows));
+const extra=[{...input,type:'transfer',amount:9750,credited:10000},{...input,amount:7212,
+  fx_json:JSON.stringify({amount:1000,rate:'7.212',currency:'USD'})}];
+const expanded=parseCsvRows(csvBook(extra));
+assert.deepEqual(expanded[1].slice(2,4),['充值','97.50']);
+assert.deepEqual(expanded[1].slice(15,17),['100.00','2.50']);
+assert.deepEqual(expanded[2].slice(17,21),['USD','10.00','7.212','手填']);
+assert.throws(()=>csvBook([{...extra[1],amount:22}]),/汇率异常/);
+const data=Buffer.from(xlsxBook(rows.concat(extra)));
 const tail=data.length-22;
 assert.equal(data.readUInt32LE(tail),0x06054b50);
 assert.equal(data.readUInt16LE(tail+10),5);
@@ -55,5 +62,8 @@ assert(xml.includes('D3"><v>0.01</v>'));
 assert(xml.includes('A&amp;B&lt;门店&gt;'));
 assert(!xml.includes('<f>'));
 assert(xml.includes('L2" t="inlineStr"'));
+assert(xml.includes('Q4"><v>2.50</v>'));
+assert(xml.includes('T5"><v>7.212</v>'));
+assert(xml.includes('autoFilter ref="A1:X5"'));
 if(process.argv.includes('--stdout')) process.stdout.write(data.toString('base64'));
 else console.log('Export OK. UTF-8 CSV, safe literal text, XLSX ZIP/CRC, three-level categories, numeric cents, escaped markup and pending entries.');

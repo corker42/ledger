@@ -1,0 +1,2 @@
+-keep class expo.modules.ledgerspeech.LedgerSpeechModule { *; }
+-keep class expo.modules.ledgerspeech.MiliEngine { *; }
