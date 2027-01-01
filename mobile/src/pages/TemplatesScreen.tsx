@@ -67,7 +67,7 @@ function TemplateEditor({start,id,ledgerId,close}:{
     <View style={{padding:spacing.lg,gap:spacing.md}}>
       <Segmented<TxType> options={(['expense','income','transfer'] as const).map(value=>({value,label:typeLabels()[value]}))}
         value={form.type} onChange={type=>{if(type!==form.type) patch({type,category_id:null,to_account_id:null});}}/>
-      <Input placeholder={tr('模板名，例如工作日早餐', 'Name, e.g. Breakfast')} value={form.name} onChangeText={name=>patch({name})}/>
+      <Input placeholder={tr('输入模板名称', 'Template name')} value={form.name} onChangeText={name=>patch({name})}/>
       <Input placeholder={currencyLabel('金额（元），留空每次填写', 'Amount (CNY), optional')} keyboardType="decimal-pad" value={amount} onChangeText={setAmount}/>
       {transfer&&<Input placeholder={tr('充值到账额 · 普通转账留空','Card credit · blank for transfers')} keyboardType="decimal-pad" value={credit} onChangeText={setCredit}/>}
       {!transfer && <CategoryPathPicker categories={categories.data?.filter(c=>c.type===form.type) ?? []}

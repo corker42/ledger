@@ -11,7 +11,7 @@ import { todayStr } from '../utils/format';
 import { bookCurrency, currencySign, t } from '../i18n';
 import { Icon } from '../components/ui';
 import { Action, s } from '../day/Paper';
-import { DemoUses, UseBook } from '../day/UseBook';
+import { UseBook } from '../day/UseBook';
 import { exactMoney } from '../day/tripModel';
 
 type Props=NativeStackScreenProps<RootStackParamList,'UseBook'>;
@@ -29,7 +29,6 @@ export default function UseScreen(props:Props) {
 
 function Items({ledger,navigation,route}:Props & {ledger:number}) {
   const {refresh,palette:p}=useApp();
-  const [demo,setDemo]=useState(false);
   const [day,setDay]=useState(todayStr);
   const [chosen,choose]=useState(route.params?.txId);
   const [closePanel,setClosePanel]=useState<(()=>void)|null>(null);
@@ -62,7 +61,7 @@ function Items({ledger,navigation,route}:Props & {ledger:number}) {
   const q=useQuery(async()=>{
     const seen=committed.current;
     return {list:await purchases(ledger,day),day,seen};
-  },[ledger,day],!demo);
+  },[ledger,day]);
   const current=q.data?.day===day?q.data:undefined;
   const seen=current?.seen??0;
   const items=current?.list.map(item=>{
@@ -71,8 +70,8 @@ function Items({ledger,navigation,route}:Props & {ledger:number}) {
   });
   const first=items?.[0]?.id;
   useLayoutEffect(()=>{
-    if (!demo && chosen==null && first!=null) choose(first);
-  },[demo,chosen,first]);
+    if (chosen==null && first!=null) choose(first);
+  },[chosen,first]);
   return <View style={{flex:1,backgroundColor:p.bg}}>
     <View style={[s.line,{paddingHorizontal:6,minHeight:56}]}>
       <View style={{flex:1}}>
@@ -82,22 +81,14 @@ function Items({ledger,navigation,route}:Props & {ledger:number}) {
         </Pressable>
       </View>
       <Text style={{color:p.text,fontSize:18,fontWeight:'700'}}>{t('用回来','Use days')}</Text>
-      <View style={{flex:1,alignItems:'flex-end'}}>
-        <Pressable accessibilityRole="button" onPress={()=>setDemo(!demo)}
-          accessibilityLabel={demo?t('回到已买物件','Show purchases'):t('查看合成示例','Show sample')}
-          style={[s.line,{paddingHorizontal:8,minHeight:44,gap:4}]}>
-          <Text style={{color:p.primary,fontWeight:'600',fontSize:13,flexShrink:1}}>{demo?t('示例','Sample'):t('已买物件','My items')}</Text>
-          <Icon name="swap-horizontal" size={16} color={p.primary}/>
-        </Pressable>
-      </View>
+      <View style={{flex:1}}/>
     </View>
-    {demo?<DemoUses motion={motion} onChoosingChange={handlePanel}/>:q.error?<Action text={t('读取失败，重试','Could not load. Retry')} onPress={q.reload}/>:
+    {q.error?<Action text={t('读取失败，重试','Could not load. Retry')} onPress={q.reload}/>:
       !items?<ActivityIndicator color={p.primary} style={{marginTop:60}}/>:!items.length?
         <View style={{padding:22,gap:14}}>
           <Text style={[s.title,{color:p.text}]}>{chosen!=null?t('选中的物件已不在清单中','This item is no longer available'):t('想起一件常用的东西','What do you use often?')}</Text>
           <Text style={{fontSize:15,lineHeight:24,color:p.textSecondary}}>{t('在购物清单里，给一件物品关联已入账的支出。用过一天就在这里打一个孔。','Link a purchase on your wish list and mark the days you actually use it.')}</Text>
           <Action variant="ink" text={t('打开购物清单','Open wish list')} onPress={()=>navigation.navigate('Wishes')}/>
-          <Action variant="soft" text={t('先用示例相机试试','Try the sample camera')} onPress={()=>setDemo(true)}/>
         </View>:
         <UseBook items={items} today={day} selectedId={chosen??first} onChoose={choose} onChoosingChange={handlePanel}
           money={n=>exactMoney(n,currencySign())} motion={motion}

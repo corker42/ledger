@@ -87,7 +87,7 @@ function Editor({ kind, ledgerId, plan, submit, busy }: {
     {loan && !plan && <Segmented options={[{ label: tr("我借入", "Borrowing"), value: 'in' }, { label: tr("我借出", "Lending"), value: 'out' }]}
       value={lend ? 'out' : 'in'} onChange={v => setLend(v === 'out' ? 1 : 0)} />}
     <Field label={loan ? tr("对方姓名或用途", "Name or purpose") : tr("名称", "Name")}>
-      <Input value={title} onChangeText={setTitle} placeholder={loan ? tr("如 小林", "e.g. Alex") : split ? tr("如 笔记本电脑", "e.g. Laptop") : tr("如 音乐会员", "e.g. Music app")} />
+      <Input value={title} onChangeText={setTitle} placeholder={loan ? tr("输入对方姓名", "Enter a name") : split ? tr("输入分期项目", "Installment name") : tr("输入订阅名称", "Subscription name")} />
     </Field>
     {(!locked || kind === 'subscription') && <Field label={loan ? currencyLabel("本金（元）", "Principal (CNY)") : split ? currencyLabel("分期本金总额（元）", "Total principal (CNY)") : currencyLabel("每次扣费（元）", "Charge (CNY)")}>
       <Input value={price} onChangeText={setPrice} placeholder="0.00" keyboardType="decimal-pad" />

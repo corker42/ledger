@@ -17,9 +17,18 @@ export interface DayEntry {
   target: number | null; // requested, never subtracted
 }
 
+export interface DayPreview {
+  Slip: React.ComponentType<{item:DayEntry;money:(cents:number)=>string;close:()=>void}>;
+  Items: React.ComponentType<{motion:boolean;onChoosingChange?:(close:(()=>void)|null)=>void}>;
+  firstTopic: readonly [number,number];
+  focus: number;
+  passTitle: string;
+  sessionHint: string;
+}
+
 export interface StageProps {
   rows: readonly DayEntry[];
-  demo: boolean;
+  webPreview?: DayPreview;
   motion: boolean;
   money: (cents: number) => string;
   title: (item: DayEntry) => string;

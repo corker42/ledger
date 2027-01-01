@@ -26,7 +26,7 @@ interface Props extends StageProps {
 
 // The slider and the list use the same stop index.
 // The time comes from the original outing. Replacement prices refer to other dates.
-export default function Itinerary({chosen,layout,cap,money,title,motion,demo,onEntry,
+export default function Itinerary({chosen,layout,cap,money,title,motion,webPreview,onEntry,
   onBack,onStore,saved,disabled,error,initialStation,onStation,cut,recut}:Props) {
   const p=usePalette();
   const [index,setIndex]=useState(()=>Math.max(0,chosen.findIndex(r=>r.id===initialStation)));
@@ -149,7 +149,7 @@ export default function Itinerary({chosen,layout,cap,money,title,motion,demo,onE
         {n>limit&&<Action text={t('更多站点','More stops')} onPress={()=>more(limit+20)}/>}
       </View>
       <Text accessibilityLiveRegion="polite" style={[s.hint,{marginTop:13,marginHorizontal:20,color:error?p.danger:p.textSecondary}]}>
-        {error||(saved?t('已放入票夹。','Saved. '):'')+(demo?t('示例只在本次体验保留。','Only in this session.'):
+        {error||(saved?t('已放入票夹。','Saved. '):'')+(webPreview?.sessionHint??
           t('保存原单编号、手填价和上限。旧价随原单更新，时间沿用原行程。','Saves references, custom prices and your limit. Historical costs follow edits. Times are from the original trip.'))}
       </Text>
     </ScrollView>

@@ -5,7 +5,7 @@ import { TopUpAmounts } from './TopUp';
 import { useTopUpResult } from './TopUpResult';
 import { postTopUp, SimilarTopUp } from '../repo/topups';
 import { parseCents, topUpMath, decimal } from '../utils/money';
-import {bookCurrency,currencySign,currencyLabel} from '../i18n';
+import {bookCurrency,currencySign} from '../i18n';
 import {readFx,currencies,type Conversion} from '../utils/exchange';
 import {moneyUnits} from '../utils/importer';
 import {ExchangeSheet,FxSummary} from './ExchangeSheet';
@@ -56,7 +56,6 @@ export interface AddTxPreset {
   amount?: number; // 分
   credited?: number;
   fx_json?: string;
-  fromPractice?: boolean;
   note?: string;
   date?: string;
   account_id?: number | null;
@@ -645,13 +644,9 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
               </Pressable>
               <Chip label={date} icon="calendar-outline" onPress={()=>setShowDatePicker(true)}/>
             </View>
-            {preset?.fromPractice&&<Text style={{paddingHorizontal:18,color:p.textSecondary,paddingBottom:8,fontSize:13}}>
-              {tr('练习金额已带入，核对后点「保存」才会记账。','Draft only. Review both accounts and tap Save to record it.')}
-            </Text>}
             {pending&&<Text style={{paddingHorizontal:18,color:p.warning,paddingBottom:7}}>{tr('待确认 · 暂不计入余额','Pending · Excluded from balances')}</Text>}
             <TopUpAmounts credit={creditText} paid={amountText} editingCredit={creditFocus}
-              focus={v=>{setCreditFocus(v);setReplaceField(true);setError(null);}}
-              pick={s=>{setCreditFocus(false);setReplaceField(true);setAmountText(s);setError(null);}}/>
+              focus={v=>{setCreditFocus(v);setReplaceField(true);setError(null);}}/>
           </> : <View
             style={{
               paddingHorizontal: spacing.lg,
@@ -814,7 +809,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
               onFocus={()=>{noteFocused.current=true;setTyping(true);requestAnimationFrame(()=>scroll.current?.scrollToEnd({animated:false}));}}
               onBlur={()=>{noteFocused.current=false;setTyping(false);}}
               onChangeText={setNote}
-              placeholder={tr('写点什么？比如和室友吃火锅', 'Add a note, e.g. dinner with friends')} multiline maxLength={600}
+              placeholder={tr('写下这笔账的备注', 'Add a note')} multiline maxLength={600}
               placeholderTextColor={p.textTertiary}
               style={{
                 backgroundColor: p.card,
@@ -1146,17 +1141,17 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
       }}/>}
       <Sheet visible={paste} title={tr('识别账单', 'Scan receipt')} onClose={closeReceipt}>
         <View style={{padding:18,gap:12}}>
-          <Text style={{fontSize:13,color:p.textSecondary,lineHeight:20}}>{tr('照片在本机识别，也可粘贴凭证或输入「昨天午餐花了32元」。', 'Receipt photos are processed on your device. You can also paste receipt text. Recognition works best in Chinese.')}</Text>
+          <Text style={{fontSize:13,color:p.textSecondary,lineHeight:20}}>{tr('照片在本机识别，也可以粘贴凭证或输入消费详情。', 'Receipt photos are processed on your device. You can also paste receipt text. Recognition works best in Chinese.')}</Text>
           {paste && <ReadReceipt onText={(text, fromImage)=>setReceipt({text, fromImage:fromImage && !!text})}/> }
           <TextInput value={raw} editable={!reading} multiline maxLength={4096}
             onChangeText={text=>setReceipt(prev=>prev.text===null ? prev : {text, fromImage:prev.fromImage && !!text})}
             style={{height:112,padding:12,textAlignVertical:'top',backgroundColor:p.bg,color:p.text,borderRadius:16}}
-            placeholder={currencyLabel('商户名称：校园咖啡店\n实付金额：18.50', 'Café\nCNY 18.50')} placeholderTextColor={p.textTertiary}/>
+            placeholder={tr('输入商户名称和实付金额', 'Enter the merchant and amount paid')} placeholderTextColor={p.textTertiary}/>
           <Text style={{color:p.text,fontSize:17,fontWeight:'600'}}>{parsed.amount && !unclearUnit ? (singleUnit??bookCurrency())+' '+decimal(parsed.amount):tr('金额待核对', 'Check amount')}  {parsed.merchant}</Text>
           {!!parsed.amount && unclearUnit && <Text style={{color:p.danger}}>{tr('有多种币种或暂不支持的货币，请只保留一项实付金额和币种。','Mixed or unsupported currencies. Keep one supported payment and its currency.')}</Text>}
           {!!parsed.amount && !!foreign && <Text style={{color:p.primary}}>{tr('账本使用 ','Your book uses ')}{bookCurrency()}{tr('，请先核对汇率。',' · check the rate before filling.')}</Text>}
           {!!parsed.amount && units.length===0 && <Text style={{color:p.textSecondary}}>{tr('未标注币种，将按账本币种填入。','No currency detected. Review the book currency before filling.')}</Text>}
-          {!!raw.trim() && !parsed.amount && <Text style={{color:p.textSecondary}}>{tr('无法确认实付金额，请核对原文或手动填写。可输入「实付金额：18.50」。','No clear payment. Check the receipt or enter the paid amount manually.')}</Text>}
+          {!!raw.trim() && !parsed.amount && <Text style={{color:p.textSecondary}}>{tr('无法确认实付金额，请核对原文或手动填写。','No clear payment. Check the receipt or enter the paid amount manually.')}</Text>}
           {matched && <Text style={{color:p.primary}}>{tr('建议分类 ·', 'Suggested category ·')} {displayName(matched.name)}</Text>}
           {parsed.when?<Text style={{color:p.textSecondary}}>{parsed.when.date} {parsed.when.time}</Text>:null}
           <Pressable disabled={!raw.trim() || (!!parsed.amount && unclearUnit)} onPress={()=>{

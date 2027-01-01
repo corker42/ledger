@@ -9,6 +9,7 @@ import { BudgetLights, BudgetSummary } from '../src/components/BudgetLights';
 import { ThemeGesture } from '../src/components/ThemeGesture';
 import { formatMoney } from '../src/utils/format';
 import { sampleOutings } from '../src/day/sample';
+import { dayPreview } from '../src/day/preview';
 import { Palette } from './AppContext';
 import { Ionicons } from './Icons';
 import DayDesk from '../src/day/DayDesk';
@@ -202,7 +203,7 @@ function Preview() {
   return <main style={{'--bg':p.bg,'--fg':p.text,'--sub':p.textSecondary,'--line':p.border,'--card':p.card,
     '--primary':p.primary,'--pressed':p.primarySoft,'--ink':p.onPrimary,'--r':(themed?world.radius:14)+'px'}}>
     <aside inert={overlay}>
-      <div className="brand"><img src={uri(illustration(i,'book'))} width="34" height="34" alt=""/>台账 · 另一天<span>2.5.0</span></div>
+      <div className="brand"><img src={uri(illustration(i,'book'))} width="34" height="34" alt=""/>台账 · 另一天<span>2.6.0</span></div>
       <h1>主题与宠物</h1>
       {options}
       {!hidden&&<p className="guide">{guide[2]}<br/>{guide[3]}</p>}
@@ -227,7 +228,7 @@ function Preview() {
                 onTheme={selectTheme} motionReplay={motionReplay} replay={replay}/>
             </Activity>
             <Activity mode={budget?'hidden':'visible'}>
-              <DayDesk key={round} rows={rows} demo motion={look.motion} symbol="¥" source="合成示例"
+              <DayDesk key={round} rows={rows} webPreview={dayPreview} motion={look.motion} symbol="¥" source="合成示例"
                 month="2026-12" span={1} passes={saved} onClose={()=>toggle(true)} onTheme={()=>toggle(true)}
                 onSource={()=>toggle(true)} onView={show} onRead={()=>{}} onWindow={()=>{}} onStore={async list=>save(list)}/>
             </Activity>

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node mobile/scripts/verify_public.cjs staged

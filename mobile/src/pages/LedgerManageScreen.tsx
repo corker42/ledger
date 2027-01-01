@@ -230,7 +230,7 @@ export default function LedgerManageScreen() {
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 12 }}>
           <View style={{ gap: 8 }}>
             <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('名称', 'Name')}</Text>
-            <Input value={name} onChangeText={setName} placeholder={tr('例如：装修账本', 'e.g. Home project')} autoFocus />
+            <Input value={name} onChangeText={setName} placeholder={tr('输入账本名称', 'Ledger name')} autoFocus />
           </View>
           <View style={{ gap: 8 }}>
             <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('颜色', 'Color')}</Text>

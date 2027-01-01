@@ -160,7 +160,7 @@ export default function RecurringScreen() {
           <EmptyState
             icon="repeat"
             title={tr('还没有周期账单', 'No recurring entries')}
-            desc={tr('比如「每月 1 号房租 3000」', 'Try rent on the first day of every month.')}
+            desc={tr('填写收支金额，选择重复日期。', 'Enter an amount and choose when it repeats.')}
             action={tr('新建', 'Create')}
             onAction={openCreate}
           />
@@ -249,7 +249,7 @@ export default function RecurringScreen() {
 
           <View style={{ gap: 8 }}>
             <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr('名称', 'Name')}</Text>
-            <Input value={title} onChangeText={setTitle} placeholder={tr('例如：房租', 'e.g. Rent')} autoFocus />
+            <Input value={title} onChangeText={setTitle} placeholder={tr('输入名称', 'Enter a name')} autoFocus />
           </View>
 
           <View style={{ gap: 8 }}>

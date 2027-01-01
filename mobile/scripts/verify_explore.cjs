@@ -33,6 +33,9 @@ function populate() {
 }
 
 async function run() {
+  const empty = await readExplore(1, '2025-12');
+  assert.deepEqual(empty, { ledgerId: 1, month: '2025-12', rows: [], previous: [], incomes: [], priorIncomes: [],
+    topups: [], priorTopups: [], vocabulary: [], budget: null });
   const expenses = populate();
   for (const month of ['2024-13', '2025-00', '2025-2', '1 OR 1=1', 'bad']) {
     await assert.rejects(readExplore(1, month));
@@ -134,6 +137,6 @@ async function run() {
     '上个月比这月多花了多少', '比上上个月多花了多少', '上个月和下个月支出比较', '上上月对比', '与上上个月相比']) {
     assert.equal(askAt(q), null, q);
   }
-  console.log('Explore OK. Full 1,421-entry sample, gross flows, ledger isolation, rollover, leap day, grouping, contextual questions and rejection.');
+  console.log('Explore OK. Empty ledger, full 1,421-entry fixture, gross flows, ledger isolation, rollover, leap day, grouping, contextual questions and rejection.');
 }
 run().catch(error => { console.error(error); process.exitCode=1; }).finally(()=>db.close());

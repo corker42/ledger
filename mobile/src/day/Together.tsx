@@ -163,7 +163,7 @@ function Picker({topics, examples, side, names, pair, onChoose}: {
   </View>;
 }
 
-export default function Together({ rows, demo, motion, money, title, onDay, onEntry }: StageProps) {
+export default function Together({ rows, webPreview, motion, money, title, onDay, onEntry }: StageProps) {
   const p = usePalette();
   const index = useMemo(() => indexDays(rows), [rows]);
   // Use the same category illustration as the original expense, including custom categories.
@@ -180,14 +180,13 @@ export default function Together({ rows, demo, motion, money, title, onDay, onEn
   const [date,setDate] = useState('');
   const [editing,setEditing] = useState<Side | null>(null);
 
-  // The sample starts on the cinema / taxi story; all counts still come from its rows.
-  const initial: Duo | undefined = demo && index.byId.has(4) && index.byId.has(8) ? [4,8] : options[0];
+  const initial = webPreview?.firstTopic.every(id => index.byId.has(id)) ? webPreview.firstTopic : options[0];
   const pair = picked && picked.every(id => index.byId.has(id)) ? picked : initial;
   const split = pair && compareDays(index, pair);
   if (!pair || !split) return <View style={{paddingVertical:18,gap:8}}>
     <Text style={[typography.heading,{color:p.text}]}>{t('找两个搭档','A pair of categories')}</Text>
     <Text style={{ color:p.textSecondary,lineHeight:21 }}>
-      {t('这段时间还没凑齐两种支出分类。试试另一段时间，或先玩示例。','This period needs two expense categories. Try a different period or the sample.')}
+      {t('请选一个至少有两种支出分类的时段。','Choose a period with at least two expense categories.')}
     </Text>
   </View>;
 

@@ -64,8 +64,19 @@ async function boot(code){
   return {load,db,api,settings,i18n};
 }
 
+async function assertEmptyBook({db,api}){
+  const currency=api.activeCurrency();
+  assert.equal((await db.getFirstAsync('SELECT COUNT(*) n FROM ledgers')).n,1,currency);
+  assert.equal((await db.getFirstAsync('SELECT COUNT(*) n FROM accounts WHERE initial_balance<>0')).n,0,currency);
+  for (const table of ['transactions','budgets','goals','recurring_rules','entry_templates','bill_plans',
+    'holdings','account_events','expense_claims','annual_limits','wishes']) {
+    assert.equal((await db.getFirstAsync('SELECT COUNT(*) n FROM '+table)).n,0,currency+' '+table);
+  }
+}
+
 async function main(){
   const original=await boot('CNY');
+  await assertEmptyBook(original);
   const {api,db,settings}=original;
   assert.equal(stores.size,1);
   assert.equal(db,stores.get('taizhang.db'));
@@ -78,12 +89,11 @@ async function main(){
   await api.stageCurrency('USD');
   assert.equal(await api.getDb(),db,'No live connection may jump to another database during reload');
   const usd=await boot('USD');
+  await assertEmptyBook(usd);
   assert.notEqual(usd.db,db);
   assert.equal(usd.settings.lockEnabled(),true);
   assert.equal(await usd.settings.getSetting('language'),'zh');
   assert.equal(await usd.settings.getSetting('hide_amount'),'1');
-  assert.equal((await usd.db.getFirstAsync('SELECT COUNT(*) n FROM transactions')).n,0);
-  assert.equal((await usd.db.getFirstAsync('SELECT COUNT(*) n FROM budgets')).n,0);
   const fx={currency:'CNY',rate:'7.20',amount:7200,inverse:true};
   const id=await usd.load('repo/transactions').createTransaction({...input,amount:1000,fx_json:JSON.stringify(fx)});
   const entry=await usd.load('repo/transactions').getTransaction(id);
@@ -99,11 +109,13 @@ async function main(){
   await usd.settings.setSetting('hide_amount','0');
   await usd.api.stageCurrency('EUR');
   const eur=await boot('EUR');
+  await assertEmptyBook(eur);
   assert.equal(eur.settings.lockEnabled(),true);
   assert.equal(await eur.settings.getSetting('language'),'en');
   assert.equal(await eur.settings.getSetting('hide_amount'),'0');
   await eur.api.stageCurrency('GBP');
   const gbp=await boot('GBP');
+  await assertEmptyBook(gbp);
   assert.equal(gbp.settings.lockEnabled(),true);
   assert.equal(stores.size,4);
   await gbp.api.stageCurrency('CNY');
@@ -132,7 +144,7 @@ async function main(){
   assert.equal((await reopened.db.getFirstAsync('SELECT amount FROM transactions')).amount,1000);
   assert.equal(reopened.settings.lockEnabled(),true);
   for(const item of stores.values()) assert.equal((await item.getFirstAsync('PRAGMA integrity_check')).integrity_check,'ok');
-  console.log('Currency books OK. CNY/GBP/USD/EUR storage isolation, original CNY path, device lock, hidden totals, inverse rates, export and pre-restore checks.');
+  console.log('Currency books OK. Empty first launch and CNY/GBP/USD/EUR storage isolation, original CNY path, device lock, hidden totals, inverse rates, export and pre-restore checks.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{
   for(const item of stores.values())item.raw.close();

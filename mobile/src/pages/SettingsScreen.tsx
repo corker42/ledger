@@ -18,7 +18,6 @@ import { countTransactions } from '../repo/transactions';
 import { listAccounts } from '../repo/accounts';
 import { lockEnabled, subscribeLock, setBool } from '../repo/settings';
 import type { RootStackParamList } from '../navigation/types';
-import YearLab from '../YearLab';
 import { WorldPicker } from '../components/Worlds';
 import type { ThemeMode } from '../store/AppContext';
 
@@ -78,7 +77,6 @@ export default function SettingsScreen() {
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 110, gap: spacing.md }}
         showsVerticalScrollIndicator={false}
       >
-        <YearLab/>
         <ToolBox />
         {/* 账本概览 */}
         <Card>
@@ -260,7 +258,7 @@ export default function SettingsScreen() {
 
       <Sheet visible={aboutOpen} onClose={() => setAboutOpen(false)} title={tr("关于","About")}>
         <View style={{ paddingHorizontal: spacing.lg, gap: 12, paddingBottom: 12 }}>
-          <Text style={{ ...typography.heading, color: p.text }}>{tr("台账 2.5.0 · 另一天","AskLedger 2.5.0 · Another Day")}</Text>
+          <Text style={{ ...typography.heading, color: p.text }}>{tr("台账 2.6.0 · 另一天","AskLedger 2.6.0 · Another Day")}</Text>
           <Text style={{ ...typography.body, color: p.textSecondary, lineHeight: 22 }}>
               {currencyLabel('账本按人民币在本机核算。主动查汇率只请求公开汇率表。选配的模型服务会收到问句、月份和视图。外部地图服务会收到确认发送的地点，语音输入、地名解析和系统备份也可能联网。点按朗读在本机完成。卸载前请先导出备份。','Entries use CNY and are calculated on your device. Rate lookup requests a public table. Optional model services receive the question, month and view. Map providers receive a location you confirm. Voice input, geocoding and system backups may use the network. Read-aloud stays on the device. Make a backup before uninstalling.')}
           </Text>

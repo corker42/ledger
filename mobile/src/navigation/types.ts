@@ -1,7 +1,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
-  DayDesk: {sample?:boolean; anchor?:number; date?:string; ledgerId?:number} | undefined;
+  DayDesk: {anchor?:number; date?:string; ledgerId?:number} | undefined;
   UseBook: {ledgerId?:number;txId?:number} | undefined;
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   CompanionBook: undefined;
@@ -24,7 +24,7 @@ export type RootStackParamList = {
 };
 
 export type TabParamList = {
-  Explore: {target: 'demo'|'topup'|'change'|'entry'; id?:number; ledgerId?:number; nonce:number} | undefined;
+  Explore: {target: 'all'|'topup'|'change'|'entry'; id?:number; ledgerId?:number; nonce:number} | undefined;
   Home: undefined;
   Transactions: undefined;
   Stats: { focus: { id: number | null; name: string; branch: boolean; nonce: number; month: string; ledgerId: number | null } } | undefined;

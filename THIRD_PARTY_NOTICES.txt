@@ -1,11 +1,11 @@
 台账 · 另一天  |  第三方声明
-THIRD-PARTY NOTICES  ·  Android 2.3.0 / 2.4.0 / 2.5.0  ·  HTML 2.4.0 / 2.5.0
+THIRD-PARTY NOTICES  ·  Android 2.3.0 – 2.6.0  ·  独立网页 2.4.0 – 2.6.0
 
 感谢以下项目的作者和维护者。本文随 Android 安装包和离线体验页提供，
 列出各版采用的主要组件、字体和语音资源。各项版权和许可仅适用于对应
 的第三方材料。相同的许可条款合并列印，保留各项署名和上游声明。
 
-三个版本使用同一组 JavaScript 依赖，版本可在 mobile/package-lock.json
+这四个版本使用同一组 JavaScript 依赖，版本可在 mobile/package-lock.json
 核对。离线 HTML 使用 React、React DOM、React Native for Web、SVG 和
 Ionicons 等组件。语音模型、文字识别及其他原生功能由 Android 版提供。
 

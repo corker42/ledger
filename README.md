@@ -2,7 +2,7 @@
 
 **一款不用注册的 Android 本地记账应用。** 记下收支、看预算、听金额，也能把几笔账拼成一张周末的票根。
 
-[在线试记](https://corker42.github.io/ledger/try.html)　·　[下载 Android 2.5.0](https://github.com/corker42/ledger/releases/download/v2.5.0/taizhang-2.5.0-universal.apk)　·　[三个版本与校验值](#下载)　·　[第三方致谢](#第三方致谢)
+[独立网页演示](https://corker42.github.io/ledger/try.html)　·　[下载 Android 2.6.0](https://github.com/corker42/ledger/releases/download/v2.6.0/taizhang-2.6.0-universal.apk)　·　[下载与校验](#下载)　·　[第三方致谢](#第三方致谢)
 
 [![台账的周六票根。老电影院、四人火锅、桂花拿铁。点开介绍页，试试把打车换成地铁。](docs/art/cover.png)](https://corker42.github.io/ledger/)
 
@@ -31,22 +31,20 @@
 
 ## 下载
 
-> **仅供试用。** APK 使用 Expo 通用调试签名。请从本仓库下载并核对 SHA-256，使用虚构记录体验，避免录入敏感账单。
+**[下载 2.6.0 安卓通用包](https://github.com/corker42/ledger/releases/download/v2.6.0/taizhang-2.6.0-universal.apk)** · [SHA-256](https://github.com/corker42/ledger/releases/download/v2.6.0/SHA256SUMS.txt) · [版本说明](https://github.com/corker42/ledger/releases/tag/v2.6.0)
 
-| 版本 | 有什么好玩的 | Android | 浏览器 | 校验 |
-| --- | --- | --- | --- | --- |
-| [2.5.0](https://github.com/corker42/ledger/releases/tag/v2.5.0) 推荐 | 11 款主题各有动效，修复金额重影 | [通用 APK](https://github.com/corker42/ledger/releases/download/v2.5.0/taizhang-2.5.0-universal.apk) | [离线网页](https://github.com/corker42/ledger/releases/download/v2.5.0/taizhang-2.5.0-offline.html) | [SHA-256](https://github.com/corker42/ledger/releases/download/v2.5.0/SHA256SUMS.txt) |
-| [2.4.0](https://github.com/corker42/ledger/releases/tag/v2.4.0) | 预算和存钱进度光柱 | [通用 APK](https://github.com/corker42/ledger/releases/download/v2.4.0/taizhang-2.4.0-universal.apk) | [离线网页](https://github.com/corker42/ledger/releases/download/v2.4.0/taizhang-2.4.0-offline.html) | [SHA-256](https://github.com/corker42/ledger/releases/download/v2.4.0/SHA256SUMS.txt) |
-| [2.3.0](https://github.com/corker42/ledger/releases/tag/v2.3.0) | 宠物、主题与离线朗读 | [通用 APK](https://github.com/corker42/ledger/releases/download/v2.3.0/taizhang-2.3.0-universal.apk) · [ARM64](https://github.com/corker42/ledger/releases/download/v2.3.0/taizhang-2.3.0-arm64.apk) | — | [SHA-256](https://github.com/corker42/ledger/releases/download/v2.3.0/SHA256SUMS.txt) |
+新装没有流水、预算或预填余额。保留常用分类和零余额账户。问账、行程和物件记录只使用当前账本。已有用户升级会保留原有数据。
 
-通用版适用于 Android 7.0 及以上的 ARM64 手机与 x86_64 模拟器。下载 HTML 后可用浏览器离线打开，网页不读取手机账本，也不播放语音。
+> **仅供试用。** 支持 Android 7.0 及以上的 ARM64 手机与 x86_64 模拟器。APK 沿用 Expo 通用调试签名，请核对校验值，避免录入敏感账单。
+
+[网页演示](https://corker42.github.io/ledger/try.html)单独运行，使用虚构记录，刷新后重置。示例不随安卓包发布。含示例的历史安装包已下架，仍可[查阅变更和标签](https://github.com/corker42/ledger/releases)。
 
 <details>
 <summary>更新前的备份、兼容性和验证范围</summary>
 
-在「我的 → 导入 / 导出 / 备份」导出备份，再打开更高版本的安装包选择更新。2.1.1 主题版至 2.5.0 的包名为 `com.taizhang.dayprint`，签名一致时可覆盖更新。遇到签名冲突请先核对来源，保留原应用。2.0 问账版的包名不同，数据不会自动迁入。
+在「我的 → 导入 / 导出 / 备份」导出备份，再打开更高版本的安装包选择更新。2.1.1 主题版至 2.6.0 的包名为 `com.taizhang.dayprint`，签名一致时可覆盖更新。遇到签名冲突请先核对来源，保留原应用。2.0 问账版的包名不同，数据不会自动迁入。
 
-公开包已清除本机构建路径，保留原签名证书，校验值以对应版本的 Release 为准。三版通用包已在 Android 14 x86_64 模拟器上断网依次覆盖安装，示例账单保留。独立 ARM64 包和实体手机尚未做安装测试。
+发布前检查包名、版本、签名、SHA-256 和首次安装状态。覆盖更新的验证环境与适用范围见对应版本说明。
 
 </details>
 
@@ -64,6 +62,7 @@
 git clone https://github.com/corker42/ledger.git
 cd ledger/mobile
 npm ci
+npm run privacy
 npm run verify
 npm run preview:day
 ```

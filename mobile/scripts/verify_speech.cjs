@@ -29,6 +29,8 @@ for(const n of [NaN,1.1,Number.MAX_SAFE_INTEGER+1]) assert.throws(()=>speakMoney
 assert.throws(()=>encodeSpeech('1,208.30元。','zh'));
 assert.throws(()=>encodeSpeech('Private merchant name.','en'));
 const cases=[];
+assert.deepEqual(narrationLines({kind:'preview'},'CNY','zh'),['这是一段试听。']);
+assert.deepEqual(narrationLines({kind:'preview'},'USD','en'),['This is a sample.']);
 const sample={kind:'summary',metric:'expense',month:'2026-12',value:120830,comparison:122330};
 assert.deepEqual(narrationLines(sample,'CNY','zh'),['十二月，支出是一千二百零八元三角。','比上个月少了十五元。']);
 assert.deepEqual(narrationLines({...sample,empty:true},'CNY','zh'),['十二月，没有符合条件的记录。']);
@@ -38,13 +40,13 @@ assert.equal(narrationLines({...sample,trial:true},'CNY','zh')[0],'以下是试�
 const trip={kind:'trip',value:17050,paid:30150,received:13100,pending:500};
 assert.deepEqual(narrationLines(trip,'CNY','zh'),['这趟付了三百零一元五角。','已收回一百三十一元。','这趟你自己花了一百七十元五角。','未到账的款项还没有扣除。']);
 assert.deepEqual(narrationLines({kind:'plan',value:14200,original:17050},'CNY','zh'),['这趟预计花费一百四十二元。','比原来少了二十八元五角。']);
-cases.push(sample,trip,{kind:'preview'},{...sample,day:true,trial:true,empty:true},{...sample,comparison:120830},{...sample,filtered:true,demo:true});
+cases.push(sample,trip,{kind:'preview'},{...sample,day:true,trial:true,empty:true},{...sample,comparison:120830},{...sample,filtered:true});
 for(let i=1;i<=12;i++) cases.push({...sample,month:'2026-'+String(i).padStart(2,'0')});
 for (const value of [0,1,9,10,51,100,101,102,110,235,1111,10520,17050,12345678,987654321,9999999999999,Number.MAX_SAFE_INTEGER]) {
   for (const metric of ['expense','net','income','entry','credited','paid','saved','salary']) {
     cases.push({...sample,metric,value:metric==='net'?-value:value,comparison:99,day:false});
   }
-  cases.push({kind:'plan',value,original:400},{...sample,day:true,comparison:value},{...sample,value,trial:true,demo:true});
+  cases.push({kind:'plan',value,original:400},{...sample,day:true,comparison:value},{...sample,value,trial:true});
 }
 let longest=0, count=0;
 for (const lang of ['zh','en']) for(const currency of ['CNY','EUR','GBP','USD']) {

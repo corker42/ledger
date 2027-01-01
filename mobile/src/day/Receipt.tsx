@@ -149,8 +149,8 @@ export function Receipt({day,chosen,toggle,chooseDays,selectAll,saved,print,remi
   </>;
 }
 
-export function PrintPass({chosen,money,motion,demo,title,saved,onStore,disabled,error,remix}:Pick<ReceiptProps,
-  'chosen'|'money'|'motion'|'demo'|'title'|'saved'|'remix'> & {onStore:()=>void;disabled:boolean;error:string}) {
+export function PrintPass({chosen,money,motion,webPreview,title,saved,onStore,disabled,error,remix}:Pick<ReceiptProps,
+  'chosen'|'money'|'motion'|'webPreview'|'title'|'saved'|'remix'> & {onStore:()=>void;disabled:boolean;error:string}) {
   const p=usePalette();
   const [progress]=useState(()=>new Animated.Value(motion?0:1));
   useEffect(()=>{
@@ -172,7 +172,7 @@ export function PrintPass({chosen,money,motion,demo,title,saved,onStore,disabled
         <Animated.View style={{transform:[{translateY:progress.interpolate({inputRange:[0,1],outputRange:[-220,0]})}],opacity:progress}}>
           <View style={{backgroundColor:p.card,borderRadius:radius(p,20),overflow:'hidden',borderWidth:1,borderColor:p.border}}>
             <WorldBanner height={136} petSize={100}>
-              <Text style={[s.hint,{color:p.textSecondary}]}>{demo?t('示例 · 纪念票根','Sample · Day pass'):t('纪念票根','Day pass')}  #{String(sum).padStart(4,'0')}</Text>
+              <Text style={[s.hint,{color:p.textSecondary}]}>{webPreview?.passTitle??t('纪念票根','Day pass')}  #{String(sum).padStart(4,'0')}</Text>
               <Text numberOfLines={2} style={[typography.title,{marginVertical:5,color:p.text}]}>{title(emphasis)}</Text>
               <Text style={[s.hint,{color:p.textSecondary}]}>{single?
                 t(first.date.slice(0,4)+'年'+daysTitle(chosen),daysTitle(chosen)+' · '+first.date.slice(0,4)):
@@ -203,7 +203,7 @@ export function PrintPass({chosen,money,motion,demo,title,saved,onStore,disabled
         </Animated.View>
       </View>
       <Text accessibilityLiveRegion="polite" style={[s.hint,{color:error?p.danger:p.textSecondary,marginTop:16,textAlign:'center'}]}>
-        {error || (saved?t('已放入票夹。','Saved. '):'')}{error?'':demo?t('示例票只在本次体验中保留。','Sample passes stay in this session only.'):t('只收藏原单编号，原单和回款变动时会重新计算。','Only entry references are saved. Totals follow edits and repayments.')}
+        {error || (saved?t('已放入票夹。','Saved. '):'')}{error?'':webPreview?.sessionHint??t('只收藏原单编号，原单和回款变动时会重新计算。','Only entry references are saved. Totals follow edits and repayments.')}
       </Text>
     </ScrollView>
     <View style={[s.bar,{borderColor:p.divider}]}>

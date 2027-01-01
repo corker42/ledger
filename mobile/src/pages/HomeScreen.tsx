@@ -37,7 +37,6 @@ import {
 import { remainingToSpend } from '../repo/budgets';
 import { netWorth } from '../repo/accounts';
 import { MotionAmount } from '../components/MotionAmount';
-import { TopUpTour } from '../components/TopUp';
 import { formatMoney, relativeDay, currentMonthStr, monthEnd, monthStart } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 import type { TxView } from '../db/types';
@@ -61,7 +60,6 @@ function LedgerOverview() {
     autoRecurringCount,
   } = useApp();
   const [addVisible, setAddVisible] = useState(false);
-  const [practice,setPractice] = useState(false);
   const [preset, setPreset] = useState<AddTxPreset>();
   const shortcuts = useQuery(async () => quickExpenses(await listCategories('expense')), []);
   const openAdd = (category?: { id: number; parent_id: number | null }) => {
@@ -153,21 +151,17 @@ function LedgerOverview() {
         }}>
         <WorldHeader expense={summary.expense} income={summary.income} net={summary.net}
           offscreen={headerOffscreen}
-          suspended={addVisible || practice || showLedgerPicker || rowPanel || ordering}
+          suspended={addVisible || showLedgerPicker || rowPanel || ordering}
           budgetMet={!hideAmount && month < currentMonthStr() && !!budget && budget.spent > 0 && !overBudget}
           onLedger={()=>setShowLedgerPicker(true)} onAdd={()=>openAdd()} saved={saved}/>
         <View style={{marginHorizontal:18,marginBottom:14,backgroundColor:p.primarySoft,borderRadius:18,flexDirection:'row',alignItems:'center',paddingHorizontal:12,gap:8}}>
-          <Pressable accessibilityRole="button" onPress={()=>nav.navigate('Tabs',{screen:'Explore',params:{target:recent.length?'change':'demo',nonce:Date.now()}})}
+          <Pressable accessibilityRole="button" onPress={()=>nav.navigate('Tabs',{screen:'Explore',params:{target:recent.length?'change':'all',nonce:Date.now()}})}
             style={{flex:1,minHeight:60,flexDirection:'row',gap:9,alignItems:'center'}}>
             <Icon name="sparkles" color={p.primary} size={19}/>
             <View style={{flex:1,paddingVertical:10}}>
-              <Text style={{color:p.primary,fontSize:15,fontWeight:'700'}}>{recent.length?tr('本月哪里花多了？','What changed?'):tr('试试智能问账','Try AskLedger')}</Text>
-              <Text style={{color:p.textSecondary,fontSize:12,marginTop:3}}>{recent.length?tr('对比上月，查看原账单','Compare and check entries'):tr('看看午餐为什么多花了','Explore a sample ledger')}</Text>
+              <Text style={{color:p.primary,fontSize:15,fontWeight:'700'}}>{recent.length?tr('本月哪里花多了？','What changed?'):tr('问问这本账','Ask this ledger')}</Text>
+              <Text style={{color:p.textSecondary,fontSize:12,marginTop:3}}>{recent.length?tr('对比上月，查看原账单','Compare and check entries'):tr('记下收支后，查看本月变化','Record entries to compare months')}</Text>
             </View>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={()=>setPractice(true)}
-            style={{minHeight:40,justifyContent:'center',backgroundColor:p.card,paddingHorizontal:12,borderRadius:18}}>
-            <Text style={{color:p.primary,fontWeight:'600'}}>{tr('充值练习','Try a top-up')}</Text>
           </Pressable>
         </View>
         <HomeOrder onOpenChange={setOrdering} cards={{
@@ -182,7 +176,7 @@ function LedgerOverview() {
         recent: <>
         <View style={{paddingHorizontal:21,marginTop:5,flexDirection:'row',alignItems:'center',gap:12,flexWrap:'wrap'}}>
           <SectionHeader style={{flex:1,minWidth:95}} title={tr("最近账单", "Recent entries")}/>
-          <Pressable accessibilityRole="button" onPress={()=>nav.navigate('DayDesk',{sample:!recent.length})}
+          <Pressable accessibilityRole="button" onPress={()=>nav.navigate('DayDesk')}
             style={({pressed})=>({minHeight:44,flexDirection:'row',gap:5,alignItems:'center',opacity:pressed?0.6:1})}>
             <Icon name="ticket-outline" color={p.primary} size={17}/>
             <Text style={{fontSize:14,fontWeight:'700',color:p.primary}}>{tr('另一天','Another day')}</Text>
@@ -400,9 +394,6 @@ function LedgerOverview() {
           </Pressable>
         </View>
       </Sheet>
-      {practice&&<TopUpTour close={()=>setPractice(false)} draft={entry=>{
-        setPractice(false); setPreset(entry);setAddVisible(true);
-      }}/>}
       <AddTransactionSheet
         visible={addVisible}
         onClose={() => setAddVisible(false)}

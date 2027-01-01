@@ -6,11 +6,10 @@ import { decimal, parseCents } from '../utils/money';
 import { r, typography } from '../theme/tokens';
 import { Action, Price, s } from './Paper';
 import { SymbolIcon } from './Look';
-import { exactMoney } from './tripModel';
 import { calendar, dateValid, illustration, jumpMonth, readUses, toggleUse, usageStats, type Purchase, type Uses } from './usage';
 import UsePrint, { PurchaseArt } from './UsePrint';
 
-type PanelChange=(close:(()=>void)|null)=>void;
+export type PanelChange=(close:(()=>void)|null)=>void;
 
 interface Props {
   items:Purchase[];
@@ -20,12 +19,12 @@ interface Props {
   selectedId:number|undefined;
   onChoose:(id:number)=>void;
   onChoosingChange?:PanelChange;
-  demo?:boolean;
+  hint?:string;
   onSave:(item:Purchase,uses:Uses)=>Promise<void>;
   onRead?:(id:number)=>void;
 }
 
-function UseCard({item,uses,items,onSave,onRead,motion,money,today,demo,select,onChoosingChange}:Props & {
+function UseCard({item,uses,items,onSave,onRead,motion,money,today,hint,select,onChoosingChange}:Props & {
   item:Purchase; uses:Uses; select:()=>void;
 }) {
   const p=usePalette();
@@ -82,7 +81,7 @@ function UseCard({item,uses,items,onSave,onRead,motion,money,today,demo,select,o
       <Text style={[typography.heading,{color:p.text,marginTop:4}]}>{t('每个使用日希望不超过多少？','Maximum cost per use day')}</Text>
       <TextInput value={input} autoFocus selectTextOnFocus keyboardType="decimal-pad" returnKeyType="done"
         accessibilityLabel={t('每个使用日的目标','Target per used day')} onSubmitEditing={apply} editable={!busy}
-        placeholder={t('例如 30.00','e.g. 30.00')} placeholderTextColor={p.textSecondary} onChangeText={setInput}
+        placeholder={t('输入金额','Enter amount')} placeholderTextColor={p.textSecondary} onChangeText={setInput}
         style={{fontSize:22,color:p.text,minHeight:52,paddingHorizontal:14,backgroundColor:p.card,borderWidth:1,borderColor:p.primary,borderRadius:r(p,12)}}/>
       <Text accessibilityLiveRegion="polite" style={[s.hint,{color:!valid&&input.trim()?p.danger:p.textSecondary}]}>
         {preview?.remaining!=null ? (preview.remaining===0?t('按现在的使用天数，已经达标。','You have already met this goal.'):
@@ -182,8 +181,7 @@ function UseCard({item,uses,items,onSave,onRead,motion,money,today,demo,select,o
       {count<uses.days.length&&<Text style={[s.hint,{color:p.textSecondary}]}>
         {t('有 '+(uses.days.length-count)+' 天在购入日至今天之外，暂不计算。','Days outside the ownership period are excluded.')}
       </Text>}
-      {demo?<Text style={[s.hint,{color:p.textSecondary}]}>{t('独立物件示例，今天设为 12 月 26 日，离开体验后清空。','Item demo as of Dec 26. Clears on exit.')}</Text>:
-        <Text style={[s.hint,{color:p.textSecondary}]}>{t('打孔跟随购买原单，取消关联后重新关联同一笔仍可查看。','Punches follow the expense. Relink the same purchase to see them again.')}</Text>}
+      <Text style={[s.hint,{color:p.textSecondary}]}>{hint??t('打孔跟随购买原单，取消关联后重新关联同一笔仍可查看。','Punches follow the expense. Relink the same purchase to see them again.')}</Text>
       <View style={[s.between,{flexWrap:'wrap'}]}>
         {onRead && <Action text={t('购买原单','Purchase')} disabled={busy} onPress={()=>onRead(item.id)}/>}
         {!!uses.days.length && <Action text={reset?t('确认清空日期','Clear all days?'):t('清空打孔','Clear days')} disabled={busy}
@@ -243,18 +241,4 @@ export function UseBook(props:Props) {
     <Action text={item?t('换物件','Choose another'):t('重新选择','Choose again')} onPress={()=>select(true)}/>
   </View>;
   return <UseCard key={item.id} {...props} item={item} uses={uses} select={()=>select(true)}/>;
-}
-
-export function DemoUses({motion,onChoosingChange}:{motion:boolean;onChoosingChange?:PanelChange}) {
-  const [chosen,choose]=useState(-1);
-  const [items,setItems]=useState<Purchase[]>(()=>[
-    {id:-1,title:t('二手胶片相机','Film camera'),paid:48000,date:'2026-11-22',
-      raw:JSON.stringify({days:['2026-11-22','2026-12-06','2026-12-12','2026-12-20'],target:8000})},
-    {id:-2,title:t('城市步行指南','City walking guide'),paid:3500,date:'2026-12-06',
-      raw:JSON.stringify({days:['2026-12-06','2026-12-12','2026-12-26'],target:500})},
-    {id:-3,title:t('降噪耳机','Noise-cancelling headphones'),paid:62900,date:'2026-12-23',raw:''}
-  ]);
-  return <UseBook items={items} demo motion={motion} today="2026-12-26" money={n=>exactMoney(n,'¥')}
-    selectedId={chosen} onChoose={choose} onChoosingChange={onChoosingChange}
-    onSave={async(item,uses)=>setItems(list=>list.map(it=>it.id===item.id?{...it,raw:JSON.stringify(uses)}:it))}/>;
 }

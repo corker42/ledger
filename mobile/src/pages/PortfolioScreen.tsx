@@ -79,11 +79,11 @@ function PositionSheet({ old, accounts, onClose }: {
       <View style={{flexDirection:'row',gap:12}}>
         <View style={{flex:1,gap:6}}>
           <Text style={hint}>{tr('数量（'+unit+'）','Quantity ('+unit+')')}</Text>
-          <Input placeholder={tr("如 100", "e.g. 100")} keyboardType="decimal-pad" value={units} onChangeText={setUnits}/>
+          <Input placeholder={tr("输入份额", "Enter units")} keyboardType="decimal-pad" value={units} onChangeText={setUnits}/>
         </View>
         <View style={{flex:1,gap:6}}>
           <Text style={hint}>{currencyLabel("持仓总成本（元）", "Total cost (CNY)")}</Text>
-          <Input placeholder={tr("如 1200", "e.g. 1200")} keyboardType="decimal-pad" value={cost} onChangeText={setCost}/>
+          <Input placeholder={tr("输入成本", "Enter cost")} keyboardType="decimal-pad" value={cost} onChangeText={setCost}/>
         </View>
       </View>
       <Segmented value={mode} onChange={setMode}

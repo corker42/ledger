@@ -58,3 +58,10 @@ Conventions that must not be broken:
 ## Android builds on Windows
 
 Use a temporary short ASCII path for Expo prebuild and CMake. Keep generated projects and dependency caches out of source control. Do not upload account data, credentials, signing keys, test device logs or backup files.
+
+## 公开发布前置检查
+
+1. 在 mobile/ 中从开发起点运行 `npm run privacy`。逐项检查真实与演示数据的边界。界面素材只使用经过审核的演示画面，不展示私人账本。检查第三方来源、商用和再分发范围、版本、版权、许可原文、修改说明与署名，尤其是离线语音、三种音色、推理库、词典及字体。同步根目录 THIRD_PARTY_NOTICES.txt、README 和 Pages。
+2. 提交前逐项核对 `git diff --cached --stat`、实际暂存内容、文件名、提交身份和说明，运行 `npm run privacy -- staged`。推送前检查所有新增提交和标签正文。可在仓库根目录用 `git -c core.hooksPath=mobile/scripts/public-hooks push ...` 启用本次推送检查。禁止推送中间提交删除前曾含隐私的历史，不把原始命中值放入报告。
+3. 构建前隔离数据目录，在短英文路径构建，使用不包含个人目录的 Gradle 缓存。运行 `npm run verify` 和 `npm run preview:day`。独立网页与 docs/try.html 核对，只允许网页与测试依赖虚构数据源。安卓最终包逐个检查原生库、DEX、JS、模型、图片及元数据、清单和签名。首次离线安装检查零流水、零余额、无示例入口，模拟真实操作后核对升级保留。检查录屏、截图、二维码、说明、文件名、提交者、个人路径、邮箱、定位、设备信息、密钥、日志和每个附件，不能仅凭正则或自动检查认定安全。
+4. 仅将核准 APK、LICENSE、THIRD_PARTY_NOTICES.txt 和 SHA256SUMS.txt 放入 发布/<版本>/GitHub/。确认版本、证书和 ABI 后，在干净提交上运行 `npm run privacy -- release`（Windows 系统 tar.exe 或 bsdtar）。非公开文件不要放入分发目录。审核通过才推送并发布。只上传核对过的清单文件，核验匿名下载、Pages 和 GitHub 返回的文件摘要。保留旧历史与源码标签，禁止上传旧示例 APK 或演示 HTML。

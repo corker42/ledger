@@ -249,7 +249,7 @@ export default function GoalsScreen() {
           <EmptyState
             icon="flag-outline"
             title={t('还没有存钱目标','No savings goals yet')}
-            desc={currencyLabel('设一个目标，比如「攒 5000 块去旅行」','Try saving ¥5,000 for a trip')}
+            desc={t('设定目标金额，记录每一次存入。','Set a savings target and track each deposit.')}
             action={t('新建目标','New goal')}
             onAction={openCreate}
           />
@@ -294,7 +294,7 @@ export default function GoalsScreen() {
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: 12 }}>
           <View style={{ gap: 8 }}>
             <Text style={{ ...typography.caption, color: p.textSecondary }}>{t('目标名称','Name')}</Text>
-            <Input value={name} onChangeText={setName} placeholder={t('例如：旅行基金','Travel fund')} autoFocus />
+            <Input value={name} onChangeText={setName} placeholder={t('输入目标名称','Goal name')} autoFocus />
           </View>
           <View style={{ gap: 8 }}>
             <Text style={{ ...typography.caption, color: p.textSecondary }}>{currencyLabel('目标金额（元）','Target (CNY)')}</Text>

@@ -141,7 +141,7 @@ export function VoiceSettings() {
         </View>)}
         <Text style={{color:p.textSecondary,fontSize:13,lineHeight:20}}>
           {hideAmount?t('金额已隐藏，朗读和试听已暂停。','Amounts are hidden. Speech and previews are paused.')
-            :t('试听使用虚构金额。隐藏金额、锁屏或离开应用会停播。','Previews use sample amounts. Hiding amounts, locking or leaving stops playback.')}
+            :t('试听只播放一句话。隐藏金额、锁屏或离开应用会停播。','Previews play a short phrase. Hiding amounts, locking or leaving stops playback.')}
         </Text>
         <Text style={{color:p.textTertiary,fontSize:12}}>mili-tts  ·  Kevin Zhou  ·  Apache 2.0</Text>
       </View>}

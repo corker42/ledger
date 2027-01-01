@@ -68,7 +68,7 @@ type Reading =
   | {kind:'trip'; value:number; paid:number; received:number; pending:number}
   | {kind:'plan'; value:number; original:number}
   | {kind:'preview'};
-export type Narration = Reading & {demo?:boolean; currency?:Currency};
+export type Narration = Reading & {currency?:Currency};
 
 const zhLabels:Record<Metric,string> = {
   expense:'支出', income:'收入', salary:'工资收入', net:'收支结余', entry:'这笔支出',
@@ -85,9 +85,8 @@ export function narrationLines(item:Narration, currency:Currency, lang:Language)
   const money = (n:number) => speakMoney(n,item.currency ?? currency,lang);
   const lines:string[] = [];
   if (item.kind === 'preview') return en
-    ? ['This is a sample.', 'You spent one thousand two hundred eight yuan and thirty fen.']
-    : ['这是一段试听。','本月支出一千二百零八元三角。'];
-  if (item.demo) lines.push(en?'Sample data.':'示例账单。');
+    ? ['This is a sample.']
+    : ['这是一段试听。'];
   if (item.kind === 'trip') {
     if (item.received > 0) {
       lines.push(en?'You paid '+money(item.paid)+'.':'这趟付了'+money(item.paid)+'。');

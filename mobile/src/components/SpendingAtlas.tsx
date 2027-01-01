@@ -1,4 +1,4 @@
-import { t, label } from '../i18n';
+import { t } from '../i18n';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -17,8 +17,7 @@ const blocks = Array.from({length: 27},(_,i) => ({
   height: 37 + ((i*11)%15), width: 23 + ((i*7)%18),
 }));
 
-export default function SpendingAtlas({pins, select, money, demo}: {
-  demo: boolean;
+export default function SpendingAtlas({pins, select, money}: {
   pins: Marker[]; select: (name:string)=>void; money:(amount:number)=>string;
 }) {
   const {palette:p, hideAmount}=useApp();
@@ -60,7 +59,7 @@ export default function SpendingAtlas({pins, select, money, demo}: {
       </Svg>
       {pins.map((item,i)=>{
         const [x,y]=coords[i];
-        const displayName=demo?label(item.name):item.name;
+        const displayName=item.name;
         return <Pressable key={item.name} accessibilityRole="button"
           accessibilityLabel={t('回看'+item.name+item.count+'笔支出','Review '+displayName+', '+item.count+' entries')} onPress={()=>select(item.name)}
           style={({pressed})=>({position:'absolute',left:(x-22)+'%' as `${number}%`,width:'44%',height:94,

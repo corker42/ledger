@@ -317,7 +317,7 @@ export default function AssetsScreen() {
           </View>
           <View style={{ gap: 8 }}>
             <Text style={{ ...typography.caption, color: p.textSecondary }}>{tr("名称", "Name")}</Text>
-            <Input value={name} onChangeText={setName} placeholder={tr("例如：招商银行储蓄卡", "e.g. Checking")} />
+            <Input value={name} onChangeText={setName} placeholder={tr("输入账户名称", "Account name")} />
           </View>
           <View style={{ gap: 8 }}>
             <Text style={{ ...typography.caption, color: p.textSecondary }}>

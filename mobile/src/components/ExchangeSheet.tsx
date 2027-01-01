@@ -11,7 +11,6 @@ import {Sheet,Button,Icon} from './ui';
 
 type Props={
   initial?:Conversion;record?:FxRecord|null;ledgerId?:number|null;date?:string;
-  applyDemo?:(rate:string)=>void;
   close:()=>void;useAmount?:(value:number,fx:FxRecord)=>void;
 };
 
@@ -23,7 +22,7 @@ export function FxSummary({fx,hidden=false}:{fx:FxRecord;hidden?:boolean}) {
   </View>;
 }
 
-export function ExchangeSheet({initial,record,close,useAmount,ledgerId,date,applyDemo}:Props) {
+export function ExchangeSheet({initial,record,close,useAmount,ledgerId,date}:Props) {
   const p=usePalette();
   const base=bookCurrency();
   const [from,setFrom]=useState<Currency>(record?.currency??initial?.from??(base==='USD'?'CNY':'USD'));
@@ -120,10 +119,7 @@ export function ExchangeSheet({initial,record,close,useAmount,ledgerId,date,appl
       {!!issue&&<Text style={{...muted,color:p.warning}}>{issue}</Text>}
       {value?<Text style={{fontSize:27,color:p.primary,fontWeight:'700'}} numberOfLines={1} adjustsFontSizeToFit>{to} {decimal(value)}</Text>
         :amount&&rate?<Text style={{...muted,color:p.warning}}>{t('请核对金额和汇率。换算结果至少为 0.01。','Check amount and rate. The result must be at least 0.01.')}</Text>:null}
-      {applyDemo?(unit==='USD'&&price==='CNY'?
-        <Button title={t('将此汇率用于示例','Apply to sample')} disabled={!value||busy||Number(rate)<0.1||Number(rate)>100} onPress={()=>applyDemo(rate)}/>:
-        <Text style={muted}>{t('示例使用 1 美元兑多少人民币的报价。','The sample takes CNY per USD.')}</Text>):
-        to===base&&from!==base&&useAmount?<Button title={initial?t('带入记账草稿 · ','Review entry · ')+base:t('使用换算金额','Use converted amount')}
+      {to===base&&from!==base&&useAmount?<Button title={initial?t('带入记账草稿 · ','Review entry · ')+base:t('使用换算金额','Use converted amount')}
         disabled={!value||busy} onPress={()=>{
           if(value&&cents&&!busy){
             Keyboard.dismiss();

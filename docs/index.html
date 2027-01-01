@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="台账·另一天，给 Android 的本地记账应用。记一笔、看预算、听账单，把喜欢的周六做成一张票。用合成账单在线试记，或下载安卓试用版。">
+  <meta name="description" content="台账·另一天，给 Android 的本地记账应用。记一笔、看预算、听账单，把喜欢的周六做成一张票。用合成账单在线试记，或下载从空账本开始的安卓版。">
   <meta name="theme-color" content="#062521">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
@@ -28,10 +28,10 @@
       <h1>有些周六，<br><em>值得再过一次。</em></h1>
       <p class="intro">把一天的账单连成一张票。老电影照看，火锅照吃。散场后换乘地铁，能少花多少钱？</p>
       <div class="actions">
-        <a class="primary" href="try.html">在线试记 <span aria-hidden="true">↗</span></a>
+        <a class="primary" href="try.html">网页演示 <span aria-hidden="true">↗</span></a>
         <a class="secondary" href="#downloads">下载安卓版 <span aria-hidden="true">↓</span></a>
       </div>
-      <p class="tip">网页用虚构账单，刷新即重置。手机记账无需注册。</p>
+      <p class="tip">仅网页演示使用虚构账单。安卓新装从空账本开始。</p>
     </div>
     <div class="scene">
       <section class="ticket" aria-label="切换回程方式，试算这一天的花费">
@@ -94,23 +94,14 @@
   <section id="downloads" class="wrap section">
     <p class="eyebrow">03 <i></i> DOWNLOAD</p>
     <h2>带一本回去</h2>
-    <p class="lead">第一次体验，选 2.5.0 通用版。适用于 Android 7.0 及以上的 ARM64 手机或 x86_64 模拟器。电脑上可以直接<a href="try.html">在线试记</a>。</p>
-    <p class="warning"><strong>仅供体验</strong>　APK 沿用 Expo 通用调试签名。请从本仓库下载，核对 SHA-256 后用虚构记录试用，避免录入敏感账单。</p>
+    <p class="lead">2.6.0 新装从空账本开始，没有预置流水、余额或演示入口。保留常用分类和零余额账户，第一笔从你记下的那天算起。</p>
+    <p class="warning"><strong>仅供试用</strong>　适用于 Android 7.0 及以上的 ARM64 手机和 x86_64 模拟器。安装包沿用 Expo 通用调试签名，请核对 SHA-256，避免录入敏感账单。</p>
     <article class="release">
-      <div><h3>v2.5.0 <span>推荐</span></h3><p>11 款主题各有动效，修复金额切换重影。</p></div>
-      <div><a href="https://github.com/corker42/ledger/releases/download/v2.5.0/taizhang-2.5.0-universal.apk">通用 APK ↓</a><a href="https://github.com/corker42/ledger/releases/download/v2.5.0/taizhang-2.5.0-offline.html">离线网页 ↓</a></div>
-      <div><a href="https://github.com/corker42/ledger/releases/download/v2.5.0/SHA256SUMS.txt">SHA-256</a><a href="https://github.com/corker42/ledger/releases/tag/v2.5.0">版本说明 ↗</a></div>
+      <div><h3>v2.6.0 <span>安卓版</span></h3><p>问账、票根和使用记录只读当前账本。</p></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.6.0/taizhang-2.6.0-universal.apk">下载通用 APK ↓</a></div>
+      <div><a href="https://github.com/corker42/ledger/releases/download/v2.6.0/SHA256SUMS.txt">SHA-256</a><a href="https://github.com/corker42/ledger/releases/tag/v2.6.0">版本说明 ↗</a></div>
     </article>
-    <article class="release">
-      <div><h3>v2.4.0</h3><p>预算和存钱罐加入光柱，进度一眼可见。</p></div>
-      <div><a href="https://github.com/corker42/ledger/releases/download/v2.4.0/taizhang-2.4.0-universal.apk">通用 APK ↓</a><a href="https://github.com/corker42/ledger/releases/download/v2.4.0/taizhang-2.4.0-offline.html">离线网页 ↓</a></div>
-      <div><a href="https://github.com/corker42/ledger/releases/download/v2.4.0/SHA256SUMS.txt">SHA-256</a><a href="https://github.com/corker42/ledger/releases/tag/v2.4.0">版本说明 ↗</a></div>
-    </article>
-    <article class="release">
-      <div><h3>v2.3.0</h3><p>主题、宠物和中英文离线朗读合在一起。</p></div>
-      <div><a href="https://github.com/corker42/ledger/releases/download/v2.3.0/taizhang-2.3.0-universal.apk">通用 APK ↓</a><a href="https://github.com/corker42/ledger/releases/download/v2.3.0/taizhang-2.3.0-arm64.apk">ARM64 APK ↓</a></div>
-      <div><a href="https://github.com/corker42/ledger/releases/download/v2.3.0/SHA256SUMS.txt">SHA-256</a><a href="https://github.com/corker42/ledger/releases/tag/v2.3.0">版本说明 ↗</a></div>
-    </article>
+    <p class="caption">上方票根与<a href="try.html">独立网页演示</a>使用虚构数据，刷新重置。演示内容不随 APK 分发。<a href="https://github.com/corker42/ledger/releases">查看历史变更 ↗</a></p>
     <details><summary>已经装过，怎么更新？</summary>
       <p>在「我的 → 导入 / 导出 / 备份」里导出备份，再打开更高版本的安装包选择更新。遇到签名冲突先核对来源，别急着卸载。2.0 问账版使用不同包名，数据不会自动迁入。</p>
     </details>

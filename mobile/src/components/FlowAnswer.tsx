@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {Alert,Pressable,Text,View} from 'react-native';
+import {Pressable,Text,View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
@@ -18,7 +18,7 @@ import {ReadAloud} from '../speech/ReadAloud';
 import {Button,Card,Chip,Icon} from './ui';
 
 type Props={
-  data:LedgerAnswer;flow:Flow;selection:Selection;demo:boolean;
+  data:LedgerAnswer;flow:Flow;selection:Selection;
   go:(next:Selection,period?:string,flow?:Flow)=>void;
 };
 type Listed=Spend&{credited?:number};
@@ -51,7 +51,7 @@ function summarize(data:LedgerAnswer,flow:Flow,selection:Selection,prior:boolean
   return {title:t('支出','Spending'),value:total(rows),rows,equation:[]};
 }
 
-export function FlowAnswer({data,flow,selection,demo,go}:Props) {
+export function FlowAnswer({data,flow,selection,go}:Props) {
   const {palette:p,hideAmount}=useApp();
   const nav=useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [before,setBefore]=useState(false);
@@ -60,9 +60,7 @@ export function FlowAnswer({data,flow,selection,demo,go}:Props) {
   const title={color:p.text,fontSize:17,fontWeight:'700' as const};
   const muted={color:p.textSecondary,fontSize:13,lineHeight:20};
   const big={...title,fontSize:32};
-  const original=(r:Spend)=>demo||r.id<1?
-    Alert.alert(t('只读示例','Read-only example'),[r.date,label(r.category),label(r.place),label(r.note),money(r.amount)].join('\n')):
-    nav.navigate('TxDetail',{txId:r.id});
+  const original=(r:Spend)=>{ if (r.id>0) nav.navigate('TxDetail',{txId:r.id}); };
   const missing=<Card style={{gap:12}}>
     <Text style={title}>{t('当前月份找不到这笔已入账记录','This posted entry is unavailable for this month')}</Text>
     <Text style={muted}>{t('请核对账本、日期和确认状态。','Check the ledger, date and status.')}</Text>
@@ -75,7 +73,7 @@ export function FlowAnswer({data,flow,selection,demo,go}:Props) {
     return <Card style={{gap:12}}>
       <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
         <Text style={{...muted,flex:1}}>{t('这笔消费','This purchase')} · {row.date}</Text>
-        <ReadAloud reading={{kind:'summary',metric:'entry',month:data.month,value:row.amount,currency:data.displayCurrency,demo}}/>
+        <ReadAloud reading={{kind:'summary',metric:'entry',month:data.month,value:row.amount,currency:data.displayCurrency}}/>
       </View>
       <Text style={big} numberOfLines={1} adjustsFontSizeToFit>{money(row.amount)}</Text>
       <Text style={title}>{label(row.category)} · {row.place}</Text>
@@ -116,7 +114,7 @@ export function FlowAnswer({data,flow,selection,demo,go}:Props) {
     </Card>:<Card style={{gap:10}}>
       <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
         <Text style={{...muted,flex:1}}>{date??data.month} · {current.title} · {entryCount(current.rows.length)}</Text>
-        <ReadAloud reading={{kind:'summary',month:data.month,day:!!date,demo,currency:data.displayCurrency,
+        <ReadAloud reading={{kind:'summary',month:data.month,day:!!date,currency:data.displayCurrency,
           metric:flow.kind==='topup'?flow.metric:flow.kind==='income'&&flow.category?'salary':flow.kind,
           value:current.value,empty:!current.rows.length,comparison:compare?prior.value:undefined,
           filtered:!!(selection.place||selection.coffee||selection.category)}}/>
@@ -144,7 +142,7 @@ export function FlowAnswer({data,flow,selection,demo,go}:Props) {
       onPress={()=>r.credited!=null?selectTopUp({...r,credited:r.credited}):original(r)}
       style={{flexDirection:'row',gap:8,paddingVertical:9,borderBottomWidth:1,borderBottomColor:p.divider,alignItems:'center'}}>
       <View style={{flex:1,gap:4}}>
-        <Text style={{color:p.text,fontWeight:'600',fontSize:15}} numberOfLines={1}>{r.credited!=null?r.category:demo?label(r.note||r.category):r.note||label(r.category)}</Text>
+        <Text style={{color:p.text,fontWeight:'600',fontSize:15}} numberOfLines={1}>{r.credited!=null?r.category:r.note||label(r.category)}</Text>
         <Text numberOfLines={1} style={muted}>{r.date.slice(5)} · {r.credited!=null?t('实付 ','Paid ')+money(r.amount)+t(' · 到账 ',' · Credit ')+money(r.credited):label(r.category)}</Text>
       </View>
       <Text style={{color:p.text,fontWeight:'600'}}>{r.credited!=null?t('省 ','Saved ')+money(r.credited-r.amount):

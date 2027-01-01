@@ -223,7 +223,7 @@ export default function TwoDays(props: PairProps) {
     const hint = deck.invalid
       ? t('金额或回款超出可核对范围，请先检查原单。', 'Review the amounts and receipts before comparing.')
       : deck.days < 2
-        ? t('至少需要两天已入账的支出。可以先用示例试试。', 'Try the sample or choose two or more days with posted expenses.')
+        ? t('选一段有两天或更多天记过支出的日子，就能比较。', 'Choose a period with posted expenses on at least two days.')
         : t('这段时间的线索太相似了，换个月试试。', 'These days look alike. Try a different month.');
     return (
       <View style={{ padding: 22, gap: 10 }}>

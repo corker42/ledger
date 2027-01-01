@@ -1,7 +1,7 @@
 import { t, label, currencySign } from '../i18n';
 import { monthAbbr, entryCount } from '../utils/askLabels';
 import React, {useMemo, useState} from 'react';
-import {Alert, Pressable, Text, View} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
@@ -18,8 +18,8 @@ import {ReadAloud} from '../speech/ReadAloud';
 
 const pct = (n:number,base:number) => base ? (n*100/base).toFixed(1)+'%' : '—';
 
-export default function AnswerView({data,selection,select,demo,trial=false}:{
-  data:AnswerData;selection:Selection;select:(next:Selection,period?:string)=>void;demo:boolean;trial?:boolean;
+export default function AnswerView({data,selection,select,trial=false}:{
+  data:AnswerData;selection:Selection;select:(next:Selection,period?:string)=>void;trial?:boolean;
 }) {
   const nav=useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const {palette:p,hideAmount,setMonth}=useApp();
@@ -57,7 +57,7 @@ export default function AnswerView({data,selection,select,demo,trial=false}:{
             <Text style={{...secondary, flexShrink:1}}>{place||category||selection.coffee?t('筛选后支出','Filtered spend'):t('当月支出','Spending')} · {entryCount(Number(attr.entries))}</Text>
             <View style={{flex:1}}/>
             <ReadAloud fallback={<Text style={{...secondary,color:p.primary}}>{t('本机分析','On device')}</Text>}
-              reading={{kind:'summary',metric:'expense',value:n,month:data.month,trial,demo,
+              reading={{kind:'summary',metric:'expense',value:n,month:data.month,trial,
               currency:data.displayCurrency,filtered:lens!=='budget'&&!!(category||place||selection.coffee),
               empty:!rows.length,comparison:previous.length?last:undefined}}/>
           </View>
@@ -104,7 +104,7 @@ export default function AnswerView({data,selection,select,demo,trial=false}:{
         </Card>;
       }
       case 'Nearby':return place?<PlaceLens place={place}/>:null;
-      case 'MapPanel':return <SpendingAtlas demo={demo} money={money} select={focusPlace} pins={childrenOf(attr.pins).map(pin=>{
+      case 'MapPanel':return <SpendingAtlas money={money} select={focusPlace} pins={childrenOf(attr.pins).map(pin=>{
         const g=groups[Number(pin.props.index)];
         return {name:g.name,amount:Number(pin.props.amount),count:g.count};
       })}/>;
@@ -130,7 +130,7 @@ export default function AnswerView({data,selection,select,demo,trial=false}:{
             </Pressable>)}
           </View>
           <Text style={secondary}>{t('试算不会改账。正式总预算由所有账本共用，可在预算页手动调整。','This estimate changes nothing. Set the shared monthly budget for all ledgers on the Budget page.')}</Text>
-          {!demo&&<Button title={t('前往预算页','Open budget')} variant="soft" onPress={()=>{setMonth(data.month);nav.navigate('Budget');}}/>}
+          <Button title={t('前往预算页','Open budget')} variant="soft" onPress={()=>{setMonth(data.month);nav.navigate('Budget');}}/>
         </Card>;
       }
       case 'Changes':
@@ -150,7 +150,7 @@ export default function AnswerView({data,selection,select,demo,trial=false}:{
             return <Pressable accessibilityRole="button" key={row.name}
               onPress={()=>focusGroup(row.name)} style={({pressed})=>({opacity:pressed?0.6:1,gap:6,paddingVertical:6})}>
               <View style={{flexDirection:'row',alignItems:'center',gap:9}}>
-                <Text style={{...amountStyle,flex:1}} numberOfLines={1}>{by==='place'&&!demo?row.name:label(row.name)}</Text>
+                <Text style={{...amountStyle,flex:1}} numberOfLines={1}>{by==='place'?row.name:label(row.name)}</Text>
                 <Text style={{...amountStyle,color:accent}}>{hideAmount?'••••':changes?signed(value):money(value)}</Text>
                 <Icon name="chevron-forward" size={14}/>
               </View>
@@ -164,18 +164,17 @@ export default function AnswerView({data,selection,select,demo,trial=false}:{
         </Card>;
       }
       case 'Originals':return <View style={{gap:10}}>
-        <Text style={title}>{demo?t('核对示例明细','Review sample entries'):t('回看原账单','Review entries')}</Text>
+        <Text style={title}>{t('回看原账单','Review entries')}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>
           <Chip label={data.month+' · '+entryCount(rows.length)} active={review===rows} onPress={()=>{setReviewPrior(false);setVisible(5);}}/>
           {!!previous.length&&<Chip label={prev+' · '+entryCount(previous.length)} active={review===previous} onPress={()=>{setReviewPrior(true);setVisible(5);}}/>}
         </View>
         {review.slice(0,visible).map(row=><Pressable key={row.id} accessibilityRole="button"
-          onPress={()=>demo||row.id<1?Alert.alert(t('只读示例','Read-only example'),
-            [row.date,label(row.category),label(row.place),label(row.note),money(row.amount)].join('\n')):nav.navigate('TxDetail',{txId:row.id})}
+          disabled={row.id<1} onPress={()=>nav.navigate('TxDetail',{txId:row.id})}
           style={({pressed})=>({flexDirection:'row',alignItems:'center',paddingVertical:9,
             borderBottomColor:p.divider,borderBottomWidth:1,gap:10,opacity:pressed?0.6:1})}>
-          <View style={{flex:1,gap:4}}><Text style={amountStyle} numberOfLines={1}>{row.note?(demo?label(row.note):row.note):label(row.category)}</Text>
-            <Text numberOfLines={1} style={secondary}>{row.date.slice(5)} · {demo||row.place==='未填地点'?label(row.place):row.place} · {label(row.category)}</Text></View>
+          <View style={{flex:1,gap:4}}><Text style={amountStyle} numberOfLines={1}>{row.note||label(row.category)}</Text>
+            <Text numberOfLines={1} style={secondary}>{row.date.slice(5)} · {row.place==='未填地点'?label(row.place):row.place} · {label(row.category)}</Text></View>
           <Text style={amountStyle}>{money(row.amount)}</Text>
           <Icon name="chevron-forward" size={15}/>
         </Pressable>)}
@@ -183,7 +182,7 @@ export default function AnswerView({data,selection,select,demo,trial=false}:{
       </View>;
       case 'Empty':return <Card style={{gap:10}}>
         <Text style={title}>{t('本月没有匹配的支出','No matching expenses this month')}</Text>
-        <Text style={secondary}>{t('可以换个月份、调整筛选，或试试示例账本。','Choose another month, adjust filters or try the sample.')}</Text>
+        <Text style={secondary}>{t('可以换个月份或调整筛选条件。','Choose another month or adjust the filters.')}</Text>
         {!!previous.length && prev>='1900-01' && <Button variant="soft" title={t('回看 ','View ')+prev} onPress={()=>select(selection,prev)}/>}
         {!!(place||category) && <Button title={t('清除筛选','Clear filters')} variant="soft" onPress={()=>select({lens:'place'})}/>}
       </Card>;

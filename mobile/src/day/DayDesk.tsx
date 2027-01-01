@@ -2,19 +2,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Segmented } from '../components/ui';
 import { typography, r } from '../theme/tokens';
-import { DayIcon, SymbolIcon } from './Look';
-import { t, label } from '../i18n';
+import { SymbolIcon } from './Look';
+import { t } from '../i18n';
 import { ReadAloud } from '../speech/ReadAloud';
 import type { Narration } from '../speech/narration';
 import { usePalette } from '../store/AppContext';
 import { adaptHistory, exactMoney, passKey, remember, joinDates, resolvePass, freshLayout, total, tally, type Pass, type Plan } from './tripModel';
 import { decimal } from '../utils/money';
-import { share, type DayEntry, type StageProps } from './types';
-import { Receipt, PrintPass, Breakdown, daysTitle } from './Receipt';
-import { Action, caption, dateLabel, Price, Rip, s } from './Paper';
+import type { DayEntry, DayPreview, StageProps } from './types';
+import { Receipt, PrintPass, daysTitle } from './Receipt';
+import { Action, caption, dateLabel, Price, s } from './Paper';
 import Mix, { asPrice } from './Mix';
 import Itinerary from './Itinerary';
-import { DemoUses } from './UseBook';
 import Together from './Together';
 import TwoDays from './TwoDays';
 import Splice, { type CutSpec } from './CutScreen';
@@ -24,7 +23,7 @@ export type ViewName = 'trip'|'pairs'|'together'|'mix'|'print'|'dates'|'shelf'|'
 export interface Resume { dates:string[]; pass:Pass; view:ViewName; history:Plan[]; station?:number }
 interface DeskProps {
   rows: readonly DayEntry[];
-  demo: boolean;
+  webPreview?: DayPreview;
   motion: boolean;
   symbol: string;
   source: string;
@@ -75,37 +74,14 @@ function DayList({rows,active,choose,add,money}:{
   </>;
 }
 
-function SampleStub({item,money,close}:{item:DayEntry;money:(n:number)=>string;close:()=>void}) {
-  const p=usePalette();
-  return <View accessibilityViewIsModal importantForAccessibility="yes"
-    style={{position:'absolute',inset:0,backgroundColor:p.bg,padding:20,justifyContent:'center'}}>
-    <View style={{backgroundColor:p.card,borderRadius:r(p,18),padding:18,gap:13}}>
-      <View style={s.between}>
-        <Text style={{color:p.primary}}>{t('示例原单','Sample slip')}</Text>
-        <Text style={{color:p.textSecondary}}>{item.date}  {item.time}</Text>
-      </View>
-      <View style={s.line}><DayIcon row={item} size={43}/><Text style={[s.title,{flex:1,color:p.text}]}>{caption(item)}</Text></View>
-      <Text style={[s.hint,{color:p.textSecondary}]}>{label(item.group)}   /   {label(item.category)}</Text>
-      <Rip/>
-      <Breakdown rows={[item]} money={money}/>
-      <View style={s.between}>
-        <Text style={[s.type,{color:p.text}]}>{t('个人承担','My share')}</Text>
-        <Price value={money(share(item))} size={24}/>
-      </View>
-    </View>
-
-    <Action text={t('返回','Back')} variant="ink" onPress={close} style={{marginTop:20}}/>
-  </View>;
-}
-
-export default function DayDesk({ rows, demo, motion, symbol, source, month, span, passes,
+export default function DayDesk({ rows, webPreview, motion, symbol, source, month, span, passes,
   anchor, restored, resume, active=true, onClose, onSource, onTheme, onRead, onWindow, onStore, onUses, onView }:DeskProps) {
   const p=usePalette();
   const byId=useMemo(()=>new Map(rows.map(row=>[row.id,row])),[rows]);
   const starter=(anchor!=null?byId.get(anchor):null)??rows[0];
   const first=resume?.pass??restored;
   const [initial]=useState(()=>first?resolvePass(first,byId):null);
-  const [view,setView]=useState<ViewName>(()=>!first?(demo?'pairs':'trip'):!initial?(resume?'trip':'shelf'):
+  const [view,setView]=useState<ViewName>(()=>!first?(webPreview?'pairs':'trip'):!initial?(resume?'trip':'shelf'):
     resume?.view??(first.plan?'plan':'print'));
   const [dates,setDates]=useState(()=>{
     if (!first || (!resume&&!initial)) return [starter.date];
@@ -130,7 +106,7 @@ export default function DayDesk({ rows, demo, motion, symbol, source, month, spa
   const [goal,setGoal]=useState(()=>initial&&first?.plan?.cap!=null?decimal(first.plan.cap):'');
   const [seen,setSeen]=useState<Set<ViewName>>(()=>new Set([view]));
   const layout=history[history.length-1];
-  const [focal,setFocal]=useState(anchor??(demo?-2:starter.id));
+  const [focal,setFocal]=useState(anchor??webPreview?.focus??starter.id);
   const [stub,setStub]=useState<DayEntry>();
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
@@ -247,15 +223,14 @@ export default function DayDesk({ rows, demo, motion, symbol, source, month, spa
   }
 
   const reading=useMemo<Narration|null>(()=>{
-    if (!active || stub || !chosen.length || (view!=='trip' && view!=='print' && view!=='plan')) return null;
+    if (webPreview || !active || stub || !chosen.length || (view!=='trip' && view!=='print' && view!=='plan')) return null;
     const {paid,returned,net,pending}=tally(chosen);
-    const scope={demo,currency:demo?'CNY' as const:undefined};
     return view==='plan'
-      ? {...scope,kind:'plan',original:net,value:total(chosen,layout)}
-      : {...scope,kind:'trip',paid,received:returned,value:net,pending};
-  },[active,stub,chosen,view,layout,demo]);
-  const stage:StageProps={rows,money,demo,motion,title:caption,onDay:date=>start([date]),
-    onEntry:id=>{if(!byId.has(id))return; if(demo)setStub(byId.get(id));else if(id>0)onRead(id,snapshot());}};
+      ? {kind:'plan',original:net,value:total(chosen,layout)}
+      : {kind:'trip',paid,received:returned,value:net,pending};
+  },[active,stub,chosen,view,layout,webPreview]);
+  const stage:StageProps={rows,money,webPreview,motion,title:caption,onDay:date=>start([date]),
+    onEntry:id=>{if(!byId.has(id))return; if(webPreview)setStub(byId.get(id));else if(id>0)onRead(id,snapshot());}};
   return <View style={{flex:1,backgroundColor:p.bg}}>
     <View style={{flex:1,display:stub?'none':'flex'}} accessibilityElementsHidden={!!stub} importantForAccessibility={stub?'no-hide-descendants':'auto'}>
       <View style={[s.line,{paddingHorizontal:6,minHeight:56,gap:0}]}>
@@ -283,7 +258,7 @@ export default function DayDesk({ rows, demo, motion, symbol, source, month, spa
       </View>
       {main&&<Segmented<keyof typeof tabs> value={view} style={{marginHorizontal:16,marginBottom:9}}
         options={(Object.keys(tabs) as (keyof typeof tabs)[]).map(k=>({value:k,label:tabs[k]}))}
-        onChange={k=>{if(k==='uses'&&!demo&&onUses)onUses(snapshot());else go(k);}}/>}
+        onChange={k=>{if(k==='uses'&&!webPreview&&onUses)onUses(snapshot());else go(k);}}/>}
       {!!message&&<Text style={[s.hint,{color:p.warning,padding:10}]}>{message}</Text>}
       {view==='cut'&&film&&<Splice {...stage} spec={film} onFinish={finishCut} onBack={back}
         preview={film.origin==='plan'?cutLayout:undefined} previousChanges={film.origin==='plan'?layout.changes.size:0}
@@ -313,7 +288,7 @@ export default function DayDesk({ rows, demo, motion, symbol, source, month, spa
       </>}
       {view==='shelf' && <ScrollView contentContainerStyle={{padding:16,gap:12}}>
         <Text style={[s.title,{color:p.text}]}>{t('留过的票根','Saved passes')}</Text>
-        <Text style={[s.hint,{color:p.textSecondary}]}>{demo?t('合成示例 · 离开本次体验后清空','Sample only · this session'):
+        <Text style={[s.hint,{color:p.textSecondary}]}>{webPreview?.sessionHint??
           t('本账本 · 跟随原单更新，最多 36 张','This ledger · live totals · up to 36')}</Text>
         {!passes.length&&<Text style={{color:p.text,paddingVertical:20}}>{t('选好一趟，印张票根就可以放在这里。','Print a pass to put it here.')}</Text>}
         {!!error && <Text style={{color:p.danger}}>{error}</Text>}
@@ -341,8 +316,8 @@ export default function DayDesk({ rows, demo, motion, symbol, source, month, spa
         })}
         <Action text={t('回到这一趟','Back to trip')} variant="soft" onPress={()=>go('trip')}/>
       </ScrollView>}
-      {demo&&seen.has('uses')&&<View style={{flex:1,display:view==='uses'?'flex':'none'}}>
-        <DemoUses motion={motion} onChoosingChange={rememberExit}/>
+      {webPreview&&seen.has('uses')&&<View style={{flex:1,display:view==='uses'?'flex':'none'}}>
+        <webPreview.Items motion={motion} onChoosingChange={rememberExit}/>
       </View>}
       {(['pairs','together'] as const).map(tab=>seen.has(tab)&&<View key={tab} style={{flex:1,display:view===tab?'flex':'none'}}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:tab==='pairs'?0:16,paddingBottom:32,paddingTop:tab==='pairs'?0:8}}>
@@ -350,6 +325,6 @@ export default function DayDesk({ rows, demo, motion, symbol, source, month, spa
         </ScrollView>
       </View>)}
     </View>
-    {!!stub && <SampleStub item={stub} money={money} close={()=>setStub(undefined)}/>}
+    {webPreview && !!stub && <webPreview.Slip item={stub} money={money} close={()=>setStub(undefined)}/>}
   </View>;
 }

@@ -86,6 +86,10 @@ function migrate(){
 }
 
 async function checkPosting(){
+  const emptyBook=await readExplore(2,month);
+  for (const key of ['rows','previous','topups','priorTopups','incomes','priorIncomes','vocabulary']) {
+    assert.deepEqual(emptyBook[key],[],key+' must remain empty when switching books');
+  }
   assert.deepEqual(await balances(),[105155,500,105655]);
   const first=await postTopUp(input,null);
   const {row}=first;
@@ -405,6 +409,6 @@ async function main(){
   await checkWeb();
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
-  console.log('V2 OK. Upgrade, balances, pending, receipts, undo, duplicates, templates, questions, isolated demo, cents and offline FX.');
+  console.log('V2 OK. Upgrade, balances, pending, receipts, undo, duplicates, templates, questions, isolated test fixtures, cents and offline FX.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>db.close());

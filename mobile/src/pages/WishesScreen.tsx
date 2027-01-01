@@ -110,7 +110,7 @@ export default function WishesScreen() {
     </ScrollView>
     <Sheet visible={editing!==undefined} title={editing?tr("编辑物品", "Edit item"):tr("添加物品", "Add item")} onClose={()=>setEditing(undefined)}>
       <View style={{padding:16,gap:12}}>
-        <Input value={name} onChangeText={s=>setName(s.slice(0,42))} placeholder={tr("想买什么？例如降噪耳机", "e.g. Headphones")}/>
+        <Input value={name} onChangeText={s=>setName(s.slice(0,42))} placeholder={tr("想买什么？", "What would you like to buy?")}/>
         <Input value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder={currencyLabel("预计价格（元）", "Expected price (CNY)")}/>
         <Button title={tr("保存到清单", "Save item")} onPress={add} loading={busy}/>
       </View>
