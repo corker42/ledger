@@ -152,7 +152,8 @@ function LedgerOverview() {
           setHeaderOffscreen(offscreen);
         }}>
         <WorldHeader expense={summary.expense} income={summary.income} net={summary.net}
-          suspended={addVisible || practice || showLedgerPicker || headerOffscreen || rowPanel || ordering}
+          offscreen={headerOffscreen}
+          suspended={addVisible || practice || showLedgerPicker || rowPanel || ordering}
           budgetMet={!hideAmount && month < currentMonthStr() && !!budget && budget.spent > 0 && !overBudget}
           onLedger={()=>setShowLedgerPicker(true)} onAdd={()=>openAdd()} saved={saved}/>
         <View style={{marginHorizontal:18,marginBottom:14,backgroundColor:p.primarySoft,borderRadius:18,flexDirection:'row',alignItems:'center',paddingHorizontal:12,gap:8}}>

@@ -2,9 +2,10 @@ import { t as tr, isEnglish } from '../i18n';
 import { monthAbbr } from '../utils/monthAbbr';
 // 月历网格：既是日期选择器，也是「日历视图」账目面板
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { useMotion } from '../hooks/useMotion';
-import { usePalette } from '../store/AppContext';
+import { themeMotion } from '../theme/motion';
+import { useApp, usePalette } from '../store/AppContext';
 import { radius, spacing, typography } from '../theme/tokens';
 import {
   daysInMonth,
@@ -16,10 +17,11 @@ import {
 
 const WEEK_HEAD = ['一', '二', '三', '四', '五', '六', '日'];
 
-// 有符号的剩余毫秒。月份和格子先替换，入场只动新内容，连续切月不保留旧层。
-const SLIDE_MS = 240;
+// 有符号的位移进度。月份和格子先替换，入场只动新内容，连续切月不保留旧层。
+const SLIDE_RANGE = 240;
 function useMonthSlide(month: string) {
   const motion = useMotion();
+  const spec = themeMotion[useApp().themeId];
   const previous = useRef(month);
   const clock = useRef(new Animated.Value(0)).current;
   useLayoutEffect(() => {
@@ -29,18 +31,18 @@ function useMonthSlide(month: string) {
       clock.setValue(0);
       return;
     }
-    clock.setValue(month > from ? SLIDE_MS : -SLIDE_MS);
+    clock.setValue(month > from ? SLIDE_RANGE : -SLIDE_RANGE);
     const slide = Animated.timing(clock, {
-      toValue: 0, duration: SLIDE_MS, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
+      toValue: 0, duration: spec.digits + 60, easing: spec.easing, useNativeDriver: true, isInteraction: false,
     });
     slide.start();
     return () => slide.stop();
-  }, [clock, month, motion]);
-  return { motion, clock };
+  }, [clock, month, motion, spec]);
+  return { motion, clock, spec };
 }
 
 function slideStyle(clock: Animated.Value, distance: number) {
-  const start = SLIDE_MS - distance * 16;
+  const start = SLIDE_RANGE - distance * 16;
   const middle = start - 80;
   const end = start - 156;
   const inputRange = [-start, -middle, -end, end, middle, start];
@@ -68,7 +70,7 @@ export function CalendarGrid({
 }: CalendarProps) {
   const p = usePalette();
   const today = todayStr();
-  const { motion, clock } = useMonthSlide(month);
+  const { motion, clock, spec } = useMonthSlide(month);
   const pulse = useRef(new Animated.Value(1)).current;
   const lastSelected = useRef(selected);
   useLayoutEffect(() => {
@@ -78,13 +80,13 @@ export function CalendarGrid({
       pulse.setValue(1);
       return;
     }
-    pulse.setValue(0.85);
+    pulse.setValue(1 - spec.press * 2);
     const pop = Animated.timing(pulse, {
-      toValue: 1, duration: 180, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true, isInteraction: false,
+      toValue: 1, duration: spec.digits, easing: spec.easing, useNativeDriver: true, isInteraction: false,
     });
     pop.start();
     return () => pop.stop();
-  }, [motion, selected, pulse]);
+  }, [motion, selected, pulse, spec]);
 
   const cells = useMemo(() => {
     const total = daysInMonth(month);

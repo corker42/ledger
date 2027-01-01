@@ -49,6 +49,12 @@ Conventions that must not be broken:
 - **`user_version` drives migrations.** Append a new entry to `MIGRATIONS` in `src/db/schema.ts`; never edit an existing one.
 - After any write, call `refresh()` from `useApp()` so every `useQuery` re-reads.
 
+## 主题适配前置
+
+- 开始设计每个新界面或更改现有交互之前，先看 `src/theme/tokens.ts` 的完整 THEMES 与 `src/theme/motion.ts`。先确定各主题下的形态、运动和反馈。金额计算、提示语义与可访问性在主题之间保持一致。无需用户重复提醒。
+- 按实际 themeId 选动效。纯色主题也有独立设计，不能按 worldIndex 套用别的场景。宠物、强调色可以独立切换。优先复用现有主题组件、节奏和曲线，保持无障碍减少动效、隐藏金额和后台静止可用。
+- 新增主题时同步补齐动效配置、图形轨迹、光柱表面和预览。先跑 `node scripts/verify_motion.cjs` 和类型检查，再到「主题与宠物」与离线预览里检查切换、重播和静态画面。自动检查验证覆盖和边界，还需要目视核对设计。
+
 ## Android builds on Windows
 
 Use a temporary short ASCII path for Expo prebuild and CMake. Keep generated projects and dependency caches out of source control. Do not upload account data, credentials, signing keys, test device logs or backup files.

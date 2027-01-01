@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import * as Sharing from 'expo-sharing';
 import { Alert, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { usePalette } from '../store/AppContext';
+import { useSheetAnimation } from '../hooks/useMotion';
 import { radius, spacing, typography } from '../theme/tokens';
 import { Icon } from './ui';
 import { attachmentUri, parseAttachments } from '../utils/attachments';
@@ -24,6 +25,7 @@ export function AttachmentStrip({
 }) {
   const p = usePalette();
   const [preview, setPreview] = useState<string | null>(null);
+  const animation = useSheetAnimation(!!preview, true);
   const names = parseAttachments(raw);
 
   if (!names.length && !editable) return null;
@@ -102,7 +104,7 @@ export function AttachmentStrip({
         ) : null}
       </View>
 
-      <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+      <Modal visible={!!preview} transparent animationType={animation} onRequestClose={() => setPreview(null)}>
         <Pressable
           onPress={() => setPreview(null)}
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }}
@@ -144,6 +146,7 @@ export function AttachmentSourcePicker({
   onPick: (source: 'camera' | 'library' | 'pdf') => void;
 }) {
   const p = usePalette();
+  const animation = useSheetAnimation(visible);
   const item = (icon: string, label: string, source: 'camera' | 'library' | 'pdf') => (
     <Pressable
       onPress={() => {
@@ -165,7 +168,7 @@ export function AttachmentSourcePicker({
   );
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={animation} onRequestClose={onClose}>
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} />
       <View
         style={{

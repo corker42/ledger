@@ -1,14 +1,17 @@
 import {currencySign} from '../i18n';
 import { t as tr, label as displayLabel, isEnglish } from '../i18n';
 import { monthAbbr } from '../utils/monthAbbr';
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { MotionAmount } from './MotionAmount';
+import { ThemeGesture } from './ThemeGesture';
 import { useMotion } from '../hooks/useMotion';
-import { Animated, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SvgXml } from 'react-native-svg';
 import { useApp } from '../store/AppContext';
 import { WORLDS, worldIndex } from '../theme/tokens';
+import { themeMotion } from '../theme/motion';
 import { scenery } from '../theme/scenery';
 import { formatMoney, currentMonthStr } from '../utils/format';
 import { Icon, IconCircle, Sheet } from './ui';
@@ -16,41 +19,60 @@ import { WorldPicker } from './Worlds';
 import { Companion } from './Companion';
 import { WinterLights, WinterSky } from './Winter';
 
-export function WorldHeader({expense,income,net,onLedger,onAdd,saved,suspended,budgetMet}:{
+const driver = { useNativeDriver: Platform.OS !== 'web', isInteraction: false };
+
+export function WorldHeader({expense,income,net,onLedger,onAdd,saved,suspended,offscreen,budgetMet}:{
   expense:number;income:number;net:number;onLedger:()=>void;onAdd:()=>void;saved:number;
-  suspended?:boolean;budgetMet?:boolean
+  suspended?:boolean;offscreen?:boolean;budgetMet?:boolean
 }) {
   const {month,setMonth,ledgers,ledgerId,themeId,palette:p,hideAmount,setHideAmount,pet,accent}=useApp();
-  const motion = useMotion();
+  const focused = useIsFocused();
+  const motion = useMotion() && focused && !hideAmount && !offscreen;
+  const spec = themeMotion[themeId];
+  const [picker,setPicker]=useState(false);
+  const [dates,setDates]=useState(false);
+  const covered = !!suspended || !!offscreen || picker || dates;
+  const [buttonWidth, measureButton] = useState(0);
   const [press] = useState(() => new Animated.Value(0));
-  React.useEffect(() => {
-    if (!motion) press.setValue(0);
+  useLayoutEffect(() => {
+    press.setValue(0);
     return () => press.stopAnimation();
-  }, [motion, press]);
+  }, [motion, spec, press]);
   const push = (down: boolean) => {
     if (!motion) return;
-    if (down) Animated.timing(press, { toValue: 1, duration: 85, useNativeDriver: true }).start();
-    else Animated.spring(press, { toValue: 0, stiffness: 370, damping: 21, mass: 0.65, useNativeDriver: true }).start();
+    Animated.timing(press, {
+      ...driver, toValue: down ? 1 : 0, easing: spec.easing,
+      duration: down ? Math.min(115, Math.round(spec.digits / 2)) : spec.digits,
+    }).start();
   };
-  const [glint] = useState(() => new Animated.Value(0));
-  const lastSaved = React.useRef(saved);
-  React.useEffect(() => {
-    const changed = lastSaved.current !== saved;
+  const [phase] = useState(() => new Animated.Value(0));
+  const lastSaved = useRef(saved);
+  const lastTheme = useRef(themeId);
+  const measured = buttonWidth > 0;
+  useLayoutEffect(() => {
+    phase.setValue(0);
+    // The copy sheet can notify success one render before it actually closes.
+    // Consume at most the most recent save, and never replay after privacy or theme changes.
+    if (!motion || lastTheme.current !== themeId) {
+      lastTheme.current = themeId;
+      lastSaved.current = saved;
+      return;
+    }
+    if (covered || !measured || lastSaved.current === saved) return;
     lastSaved.current = saved;
-    glint.setValue(0);
-    if (!motion || hideAmount || !changed) return;
-    const pass = Animated.timing(glint, {
-      toValue: 1, delay: 170, duration: 670, useNativeDriver: true, isInteraction: false,
+    const pass = Animated.timing(phase, {
+      ...driver, toValue: 1, delay: 230, duration: spec.duration, easing: Easing.linear,
     });
     pass.start();
     return () => pass.stop();
-  }, [saved, motion, hideAmount, glint]);
-  const [picker,setPicker]=useState(false);
-  const [dates,setDates]=useState(false);
+  }, [saved, motion, covered, measured, themeId, phase, spec]);
   const [year,setYear]=useState(Number(month.slice(0,4)));
   const width=useWindowDimensions().width;
   const i=worldIndex(themeId), w=WORLDS[i], classic=w.id!==themeId;
   const custom = classic || accent !== 'default';
+  const ink = custom ? p.onPrimary : w.ink;
+  const keyTravel = themeId === 'arcade' ? 3 : spec.press * 22;
+  const squash = themeId === 'butter' ? 1 + spec.press * .16 : 1 - spec.press * .32;
   const winter=themeId==='christmas';
   const background=useMemo(()=>scenery(i),[i]);
   const size=Math.min(166,Math.floor(width*(winter?0.363:0.38)));
@@ -85,7 +107,7 @@ export function WorldHeader({expense,income,net,onLedger,onAdd,saved,suspended,b
       </View>
       <View style={{minHeight:Math.max((small?158:176)+(winter?40:0),pet==='off'?0:size+38),justifyContent:'center',paddingBottom:winter?26:0}}>
         <View style={{position:'absolute',bottom:5,right:winter?3:0}}>
-          <Companion size={size} saved={saved} suspended={suspended || picker || dates} budgetMet={budgetMet}/>
+          <Companion size={size} saved={saved} suspended={covered} budgetMet={budgetMet}/>
         </View>
         <View style={{width:pet==='off'?'75%':'55%'}}>
           <Pressable hitSlop={8} onPress={()=>setHideAmount(!hideAmount)} accessibilityLabel={hideAmount?tr("显示金额", "Show amounts"):tr("隐藏金额", "Hide amounts")} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start'}}>
@@ -104,25 +126,24 @@ export function WorldHeader({expense,income,net,onLedger,onAdd,saved,suspended,b
         </View>
       </View>
       <Animated.View style={motion && { transform: [
-        { scaleX: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) },
-        { scaleY: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) },
+        { translateY: press.interpolate({ inputRange: [0, 1], outputRange: [0, keyTravel] }) },
+        { scaleX: press.interpolate({ inputRange: [0, 1], outputRange: [1, squash] }) },
+        { scaleY: press.interpolate({ inputRange: [0, 1], outputRange: [1, 1 - spec.press] }) },
       ] }}>
       <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel={tr("记一笔", "Add entry")}
+        onLayout={event => measureButton(event.nativeEvent.layout.width)}
         onPressIn={() => push(true)} onPressOut={() => push(false)}
         style={({pressed})=>({opacity:pressed?0.84:1})}>
         <LinearGradient colors={custom?[p.primary,p.primary]:[w.start,w.end]} start={{x:0,y:0}} end={{x:1,y:1}}
-          style={{height:54,borderRadius:w.radius,overflow:'hidden',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7}}>
-          {motion && !hideAmount && <Animated.View pointerEvents="none" style={{
-            position:'absolute', left:0, width:120, height:88,
-            transform:[{ translateX:glint.interpolate({inputRange:[0,1],outputRange:[-140,width]}) },{rotate:'18deg'}],
-          }}>
-            <LinearGradient colors={[p.card+'00',p.card+'63',p.card+'00']} start={{x:0,y:0}} end={{x:1,y:0}}
-              style={{flex:1}}/>
-          </Animated.View>}
-          {winter?<Icon name="sparkles" size={14} color={w.ink+'88'} style={{position:'absolute',left:22}}/>:null}
-          <Icon name="add" size={22} color={custom?p.onPrimary:w.ink}/>
-          <Text style={{color:custom?p.onPrimary:w.ink,fontWeight:'700',fontSize:17}}>{tr("记一笔", "Add entry")}</Text>
-          {winter?<Icon name="sparkles" size={14} color={w.ink+'88'} style={{position:'absolute',right:22}}/>:null}
+          style={{height:54,borderRadius:classic ? spec.radius : w.radius,overflow:'hidden',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7}}>
+          {motion && !covered && measured && <View pointerEvents="none" style={StyleSheet.absoluteFill}
+            importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <ThemeGesture themeId={themeId} phase={phase} width={buttonWidth} height={54} color={ink}/>
+          </View>}
+          {winter?<Icon name="sparkles" size={14} color={ink+'88'} style={{position:'absolute',left:22}}/>:null}
+          <Icon name="add" size={22} color={ink}/>
+          <Text style={{color:ink,fontWeight:'700',fontSize:17}}>{tr("记一笔", "Add entry")}</Text>
+          {winter?<Icon name="sparkles" size={14} color={ink+'88'} style={{position:'absolute',right:22}}/>:null}
         </LinearGradient>
       </Pressable>
       </Animated.View>

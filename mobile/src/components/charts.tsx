@@ -1,7 +1,7 @@
 import { label as displayLabel } from '../i18n';
 // 自绘图表（react-native-svg）。不依赖第三方图表库，样式完全可控。
 import React from 'react';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Pressable, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -11,6 +11,7 @@ import Svg, {
   Stop,
   Line as SvgLine,
 } from 'react-native-svg';
+import { themeMotion } from '../theme/motion';
 import { useApp, usePalette } from '../store/AppContext';
 import { useMotion } from '../hooks/useMotion';
 import { radius, typography } from '../theme/tokens';
@@ -47,6 +48,7 @@ export function DonutChart({
 }) {
   const p = usePalette();
   const motion = useMotion();
+  const spec = themeMotion[useApp().themeId];
   const reveal = React.useRef(new Animated.Value(1)).current;
   React.useEffect(() => {
     if (!motion || !transitionKey) {
@@ -55,11 +57,11 @@ export function DonutChart({
     }
     reveal.setValue(0);
     const entry = Animated.timing(reveal, {
-      toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+      toValue: 1, duration: spec.digits, easing: spec.easing, useNativeDriver: true,
     });
     entry.start();
     return () => entry.stop();
-  }, [transitionKey, motion, reveal]);
+  }, [transitionKey, motion, reveal, spec]);
   const total = slices.reduce((s, x) => s + x.value, 0);
   const r = (size - thickness) / 2 - (onSelect ? 3 : 0);
   const c = 2 * Math.PI * r;
@@ -75,7 +77,7 @@ export function DonutChart({
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View pointerEvents="none" style={{
-        opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
+        opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1], extrapolate: 'clamp' }),
         transform: [
           { translateX: reveal.interpolate({ inputRange: [0, 1], outputRange: [direction === 'in' ? 12 : -12, 0] }) },
           { scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [direction === 'in' ? 0.92 : 1.06, 1] }) },
@@ -171,16 +173,17 @@ export function BarChart({
 }) {
   const p = usePalette();
   const motion = useMotion();
+  const spec = themeMotion[useApp().themeId];
   const glow = React.useRef(new Animated.Value(1)).current;
   React.useEffect(() => {
     if (!motion || !selectedKey) { glow.setValue(1); return; }
     glow.setValue(0);
     const focus = Animated.timing(glow, {
-      toValue: 1, duration: 210, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false,
+      toValue: 1, duration: spec.digits, easing: spec.easing, useNativeDriver: true, isInteraction: false,
     });
     focus.start();
     return () => focus.stop();
-  }, [selectedKey, motion, glow]);
+  }, [selectedKey, motion, glow, spec]);
   const max = Math.max(1, ...data.map((d) => Math.max(d.value, d.secondary ?? 0)));
   const plotH = height - (showLabels ? 22 : 0);
 
@@ -205,7 +208,7 @@ export function BarChart({
               )}
               <Animated.View
                 style={{
-                  opacity: selected ? glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) : selectedKey ? 0.52 : 1,
+                  opacity: selected ? glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1], extrapolate: 'clamp' }) : selectedKey ? 0.52 : 1,
                   width: '100%',
                   flexDirection: 'row',
                   alignItems: 'flex-end',

@@ -8,6 +8,9 @@ new Function('exports', outputText)(mod);
 
 for (const [a,b,mask] of [
   ['¥5,084.99', '¥5,085.99', '.....5...'],
+  ['$5,084.99', '$5,085.99', '.....5...'],
+  ['€31.00', '€34.50', '..4.5.'],
+  ['-£8.00', '-£9.00', '..9...'],
   ['31.00', '34.50', '.4.5.'],
   ['¥9.99', '¥10.00', '.10.00'],
   ['-10.00', '10.00', '.....'],
@@ -24,7 +27,7 @@ for (const [a,b,mask] of [
   const result = mod.changedPlaces(a,b).map((changed, i) => changed ? b[i] : '.').join('');
   assert.equal(result, mask, a + ' -> ' + b);
 }
-console.log('金额变位核对通过，覆盖跨位、分组、小数、负数、相同金额、隐藏和恢复等 13 个场景。');
+console.log('金额变位核对通过，覆盖四种货币、跨位、分组、小数、负数、相同金额、隐藏和恢复。');
 
 // TimingAnimation builds a JS array for every frame. A translated ARM runtime
 // returned values outside [0, 1), which must never become million-frame durations.
@@ -80,3 +83,125 @@ assert.deepEqual(lights.budgetLevel(1,0,false),{ratio:1,percent:'—',tone:'over
 assert.deepEqual(lights.budgetLevel(0,0,false),{ratio:0,percent:'—',tone:'full'});
 for(const bad of [NaN,Infinity,-2,null]) assert.equal(lights.lightLevel(bad),0);
 console.log('Budget and savings lights OK for thresholds, overrun, privacy and invalid input.');
+
+// Derive coverage from the picker registry, including any themes added later.
+function loadThemeModule(path) {
+  const source = readFileSync(require.resolve(path), 'utf8');
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const result = {};
+  new Function('exports', outputText)(result);
+  return result;
+}
+const { THEMES } = loadThemeModule('../src/theme/tokens.ts');
+const { themeMotion, travel } = loadThemeModule('../src/theme/motion.ts');
+const ids = THEMES.map(theme => theme.id).sort();
+assert.ok(ids.length > 0 && new Set(ids).size === ids.length, 'Theme IDs must be unique');
+assert.deepEqual(Object.keys(themeMotion).sort(), ids, 'Every selectable theme needs a motion profile');
+
+const motions = new Map();
+const paths = new Set();
+assert.deepEqual(Object.keys(travel).sort(), ids, 'Every theme needs its own gesture');
+for (const id of ids) {
+  const profile = themeMotion[id];
+  const frames = travel[id];
+  assert.ok(frames.length >= 2 && frames[0][0] === 0 && frames.at(-1)[0] === 1, id + ' incomplete keyframes');
+  frames.forEach((frame, i) => {
+    assert.ok(frame.length === 5 && frame.every(Number.isFinite), id + ' invalid keyframe');
+    assert.ok(!i || frame[0] > frames[i-1][0], id + ' unordered times');
+    assert.ok(frame[4] > 0 && frame[4] <= 2, id + ' invalid scale');
+  });
+  const path = JSON.stringify(frames.map(frame => frame.slice(1)));
+  assert.ok(!paths.has(path), id + ' repeats another theme trajectory');
+  paths.add(path);
+  for (const field of ['name', 'description', 'english']) {
+    assert.ok(typeof profile[field] === 'string' && profile[field].trim(), id + ' needs ' + field);
+  }
+  for (const [field, min, max] of [
+    ['duration', 100, 3000], ['stagger', 0, 300], ['press', .01, .12],
+    ['radius', 2, 24], ['digits', 100, 500],
+  ]) {
+    const value = profile[field];
+    assert.ok(Number.isFinite(value) && value >= min && value <= max, id + ' invalid ' + field + '=' + value);
+  }
+  assert.ok(['up', 'down', 'left', 'right', 'fade', 'pop'].includes(profile.shift), id + ' invalid shift');
+  assert.equal(typeof profile.easing, 'function', id + ' needs an easing curve');
+  const samples = Array.from({ length: 121 }, (_, i) => profile.easing(i / 120));
+  assert.ok(Math.abs(samples[0]) < 1e-6 && Math.abs(samples.at(-1) - 1) < 1e-6, id + ' must settle exactly');
+  assert.ok(samples.every(v => Number.isFinite(v) && v >= -.1 && v <= 1.12), id + ' excessive rebound');
+  assert.ok(samples.some(v => v > 0 && v < 1), id + ' skips all intermediate values');
+
+  // Compare the motion a user sees, ignoring names, colours and subpixel noise.
+  const signature = JSON.stringify([profile.duration, profile.stagger, profile.digits,
+    profile.shift, profile.press, samples.map(v => Math.round(v * 100))]);
+  assert.ok(!motions.has(signature), id + ' repeats the motion of ' + motions.get(signature));
+  motions.set(signature, id);
+}
+console.log('Motion profiles OK for all ' + ids.length + ' selectable themes.');
+
+// Resolve the first accessibility query after a newer event, and exercise
+// unmount/remount without a device or an actual user's preferences.
+function checkMotionPreference() {
+  const source = readFileSync(require.resolve('../src/hooks/useMotion.ts'), 'utf8');
+  const js = ts.transpileModule(source, {
+    compilerOptions: {target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.CommonJS},
+  }).outputText;
+  const events = new Map();
+  const cleanups = [];
+  const hooks = {};
+  const app = {motion:true, themeId:'graphite'};
+  let resolveInitial;
+  let sheet = null;
+  const addEventListener = (name, fn) => {
+    assert.ok(!events.has(name), 'duplicate listener for '+name);
+    events.set(name, fn);
+    return {remove:()=>events.delete(name)};
+  };
+  const modules = {
+    react: {
+      useState:()=>[sheet,apply=>{sheet=apply(sheet);}],
+      useLayoutEffect:effect=>effect(),
+      useSyncExternalStore(subscribe, get) {
+      cleanups.push(subscribe(()=>{}));
+      return get();
+    }},
+    'react-native': {
+      AppState:{currentState:'active', addEventListener},
+      AccessibilityInfo:{addEventListener, isReduceMotionEnabled:()=>({then:resolve=>{resolveInitial=resolve;}})},
+    },
+    '../store/AppContext':{useApp:()=>app},
+    '../theme/motion':{themeMotion},
+  };
+  new Function('require','exports',js)(key=>modules[key],hooks);
+  assert.equal(hooks.useSheetAnimation(false),'none');
+  events.get('reduceMotionChanged')(true);
+  resolveInitial(false);
+  assert.equal(hooks.useMotion(),false);
+  events.get('reduceMotionChanged')(false);
+  assert.equal(hooks.useSheetAnimation(false),'fade');
+  app.themeId='vinyl';
+  assert.equal(hooks.useSheetAnimation(true),'slide');
+  events.get('change')('background');
+  assert.equal(hooks.useMotion(),false);
+  assert.equal(hooks.useSheetAnimation(true),'slide');
+  events.get('change')('active');
+  app.motion=false;
+  assert.equal(hooks.useSheetAnimation(true),'slide');
+  hooks.useSheetAnimation(false);
+  assert.equal(hooks.useSheetAnimation(true),'none');
+  assert.equal(hooks.useMotion(true),true);
+  events.get('change')('background');
+  assert.equal(hooks.useMotion(true),false);
+  events.get('change')('active');
+  assert.equal(hooks.useMotion(),false);
+  cleanups.splice(0).forEach(remove=>remove());
+  assert.equal(events.size,0);
+  app.motion=true;
+  assert.equal(hooks.useMotion(),false);
+  resolveInitial(false);
+  assert.equal(hooks.useMotion(),true);
+  cleanups.forEach(remove=>remove());
+  assert.equal(events.size,0);
+}
+checkMotionPreference();

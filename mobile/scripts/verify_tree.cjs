@@ -214,7 +214,8 @@ function checkAngles() {
   const { DonutChart } = load('components/charts.tsx', {
     react: { __esModule: true, default: React },
     'react-native': { Pressable: 'button', Animated: { Value: class { interpolate() {} } } },
-    'react-native-svg': {}, '../store/AppContext': { usePalette: () => ({}) },
+    'react-native-svg': {}, '../store/AppContext': { usePalette: () => ({}), useApp: () => ({themeId:'qing'}) },
+    '../theme/motion': load('theme/motion.ts'),
     '../hooks/useMotion': { useMotion: () => false }, '../theme/tokens': {}, '../utils/format': {},
   });
   for (const values of [[50, 30, 20], [1], [0, 5, 5], [1, 1, 1, 1], [603, 350, 29, 15, 3]]) {

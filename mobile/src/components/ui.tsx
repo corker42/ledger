@@ -21,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { usePalette } from '../store/AppContext';
+import { useSheetAnimation } from '../hooks/useMotion';
 import { radius, spacing, typography, r as scaleRadius, cardShadow } from '../theme/tokens';
 import { formatMoney } from '../utils/format';
 import { illustration } from '../theme/illustrations';
@@ -631,6 +632,7 @@ export function Sheet({
   height,
   fixedHeight,
   right,
+  header,
 }: {
   closeLabel?: string;
   visible: boolean;
@@ -640,9 +642,11 @@ export function Sheet({
   height?: number | string;
   fixedHeight?: number;
   right?: React.ReactNode;
+  header?: React.ReactNode;
 }) {
   const p = usePalette();
   const {height: screen} = useWindowDimensions();
+  const animation = useSheetAnimation(visible);
   const [inset, setInset] = React.useState(0);
   React.useEffect(()=>{
     if (!visible) return;
@@ -653,7 +657,7 @@ export function Sheet({
     return ()=>{show.remove();hide.remove();};
   },[visible,screen]);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={animation} onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: p.overlay, justifyContent: 'flex-end', paddingBottom:inset }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
@@ -689,6 +693,7 @@ export function Sheet({
               <View style={{ width: 48, alignItems: 'flex-end' }}>{right}</View>
             </View>
           ) : null}
+          {header}
           <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>
       </View>

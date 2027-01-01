@@ -27,6 +27,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useApp, usePalette } from '../store/AppContext';
+import { useSheetAnimation } from '../hooks/useMotion';
 import { radius, spacing, typography } from '../theme/tokens';
 import { Icon, IconCircle, Sheet, Chip, Segmented, Money } from './ui';
 import { categoryPath, TransactionCategories } from './TransactionCategories';
@@ -85,6 +86,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   const p = usePalette();
   const { ledgers, ledgerId: globalLedgerId, refresh, themeId, hideAmount } = useApp();
   const winter = themeId === 'christmas';
+  const animation = useSheetAnimation(visible);
 
   const [type, setType] = useState<TxType>('expense');
   const [amountText, setAmountText] = useState('');
@@ -580,7 +582,7 @@ export default function AddTransactionSheet({ visible, onClose, onSaved, edit, p
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
+    <Modal visible={visible} animationType={animation} onRequestClose={handleClose}>
       <SafeAreaView edges={['top','left','right']} style={{ flex: 1, backgroundColor: p.bg, paddingBottom:safe.bottom }}>
         {/* 顶栏 */}
         <View

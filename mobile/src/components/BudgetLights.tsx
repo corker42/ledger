@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { usePalette } from '../store/AppContext';
+import { themeMotion } from '../theme/motion';
+import { useApp, usePalette } from '../store/AppContext';
 import { t } from '../i18n';
 import { formatMoney } from '../utils/format';
 import { budgetLevel } from '../utils/lightLevel';
@@ -70,6 +71,7 @@ type LightsProps = Display & {
 };
 
 export function BudgetLights({ items, hidden, motion, onEdit, onDelete }: LightsProps) {
+  const { stagger } = themeMotion[useApp().themeId];
   const p = usePalette();
   const [picked, pick] = useState<number>();
   const [width, measure] = useState(0);
@@ -92,7 +94,7 @@ export function BudgetLights({ items, hidden, motion, onEdit, onDelete }: Lights
           onLongPress={onDelete ? () => onDelete(item.id) : undefined}
           style={({ pressed }) => ({ width: cell, gap: 5, alignItems: 'center', opacity: pressed ? .76 : 1 })}>
           <LightTube width={cell} height={134} ratio={state.ratio} color={color}
-            icon={item.icon} motion={motion} selected={active} delay={Math.min(index, 5)*48}/>
+            icon={item.icon} motion={motion} selected={active} delay={Math.min(index, 5)*stagger}/>
           <Text numberOfLines={1} style={{...label, maxWidth: '100%', fontWeight: active ? '700' : '500',
             color: active ? p.text : p.textSecondary}}>{item.title.split(' › ').pop()}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={{...label, maxWidth:'100%',

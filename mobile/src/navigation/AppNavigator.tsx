@@ -11,7 +11,8 @@ import { TabStrip } from './TabStrip';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { usePalette } from '../store/AppContext';
+import { themeMotion } from '../theme/motion';
+import { useApp, usePalette } from '../store/AppContext';
 import { useMotion } from '../hooks/useMotion';
 import HomeScreen from '../pages/HomeScreen';
 import ExploreScreen from '../pages/ExploreScreen';
@@ -45,20 +46,19 @@ function Tabs() {
 export default function AppNavigator() {
   const p = usePalette();
   const motion = useMotion();
+  const { screen } = themeMotion[useApp().themeId];
   return (
     <SafeAreaView style={{flex:1, backgroundColor:p.bg}}>
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: p.bg },
-        animation: 'slide_from_right',
+        animation: motion ? screen : 'none',
       }}
     >
       <Stack.Screen name="Tabs" component={Tabs} />
-      <Stack.Screen name="DayDesk" getComponent={()=>require('../pages/DayScreen').default}
-        options={{animation:motion?'slide_from_right':'none'}}/>
-      <Stack.Screen name="UseBook" getComponent={()=>require('../pages/UseScreen').default}
-        options={{animation:motion?'slide_from_right':'none'}}/>
+      <Stack.Screen name="DayDesk" getComponent={()=>require('../pages/DayScreen').default} />
+      <Stack.Screen name="UseBook" getComponent={()=>require('../pages/UseScreen').default} />
       <Stack.Screen name="TxDetail" component={TxDetailScreen} />
       <Stack.Screen name="AccountDetail" component={AccountDetailScreen} />
       <Stack.Screen name="Plans" component={PlansScreen} />

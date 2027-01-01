@@ -6,6 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { themeMotion } from '../theme/motion';
 import { useApp, usePalette } from '../store/AppContext';
 import { useMotion } from '../hooks/useMotion';
 import { useQuery } from '../hooks/useQuery';
@@ -129,7 +130,8 @@ function GoalProgress({ goal, motion, delay = 0, expanded = false }: {
 export default function GoalsScreen() {
   const p = usePalette();
   const nav = useNavigation<Nav>();
-  const { refresh, hideAmount } = useApp();
+  const { refresh, hideAmount, themeId } = useApp();
+  const { stagger } = themeMotion[themeId];
   const motion = useMotion();
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -254,7 +256,7 @@ export default function GoalsScreen() {
         ) : (
           goals.map((goal, index) => (
             <Card key={goal.id} onPress={() => setDetail(goal)}>
-              <GoalProgress goal={goal} motion={motion} delay={Math.min(index, 4) * 50} />
+              <GoalProgress goal={goal} motion={motion} delay={Math.min(index, 4) * stagger} />
             </Card>
           ))
         )}

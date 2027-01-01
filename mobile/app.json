@@ -2,7 +2,7 @@
   "expo": {
     "name": "台账·另一天",
     "slug": "taizhang-dayprint",
-    "version": "2.4.0",
+    "version": "2.5.0",
     "scheme": "taizhang-dayprint",
     "orientation": "portrait",
     "icon": "./assets/holiday-icon.png",
@@ -18,7 +18,7 @@
       }
     },
     "android": {
-      "versionCode": 24,
+      "versionCode": 25,
       "adaptiveIcon": {
         "backgroundColor": "#084438",
         "foregroundImage": "./assets/holiday-foreground.png"

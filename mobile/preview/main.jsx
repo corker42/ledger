@@ -1,9 +1,12 @@
-import React, { Activity, useState, useEffect } from 'react';
+import React, { Activity, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Animated, Easing } from 'react-native';
 import { THEMES, WORLDS, chartColors, worldIndex } from '../src/theme/tokens';
 import { accents, colorsFor, resolveDark } from '../src/theme/appearance';
+import { themeMotion } from '../src/theme/motion';
 import { illustration, petImage } from '../src/theme/illustrations';
 import { BudgetLights, BudgetSummary } from '../src/components/BudgetLights';
+import { ThemeGesture } from '../src/components/ThemeGesture';
 import { formatMoney } from '../src/utils/format';
 import { sampleOutings } from '../src/day/sample';
 import { Palette } from './AppContext';
@@ -42,7 +45,38 @@ const months=[
 const available=categories.reduce((sum,item)=>sum+item.available,0);
 const examples=[12800,5800,9600,7600,2800];
 
-function BudgetDemo({motion,hidden}) {
+function SimulateButton({theme,ink,motion,motionReplay,onAdd,children}) {
+  const button=useRef(null);
+  const [size,resize]=useState(null);
+  const [phase]=useState(()=>new Animated.Value(0));
+  const [entries,markEntry]=useState(0);
+  useLayoutEffect(()=>{
+    const node=button.current;
+    const measure=()=>resize({width:node.clientWidth,height:node.clientHeight});
+    measure();
+    const observer=new ResizeObserver(measure);
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[]);
+  useLayoutEffect(()=>{
+    phase.setValue(0);
+    if(!motion)return;
+    const run=Animated.timing(phase,{
+      toValue:1,duration:themeMotion[theme].duration,easing:Easing.linear,
+      useNativeDriver:false,isInteraction:false,
+    });
+    run.start();
+    return ()=>run.stop();
+  },[theme,phase,motion,motionReplay,entries]);
+  return <button ref={button} onClick={()=>{onAdd();markEntry(n=>n+1)}}>
+    {motion&&size&&size.width>0&&<span aria-hidden="true" className="gesture">
+      <ThemeGesture themeId={theme} phase={phase} width={size.width} height={size.height} color={ink}/>
+    </span>}
+    <span className="simulate-label"><Ionicons name="add" size={20}/>{children}</span>
+  </button>;
+}
+
+function BudgetDemo({motion,hidden,theme,ink,onTheme,motionReplay,replay}) {
   const [month,chooseMonth]=useState(1);
   const [counts,record]=useState(()=>months.map(()=>0));
   const snapshot=months[month], count=counts[month];
@@ -55,6 +89,15 @@ function BudgetDemo({motion,hidden}) {
   const spent=items.reduce((sum,item)=>sum+item.spent,0);
   const dailyAllowance=Math.max(0,Math.floor((available-spent)/snapshot.daysLeft));
   return <div className="budget-demo">
+    <div className="quick-theme">
+      <label>
+        <select value={theme} onChange={e=>onTheme(e.target.value)} aria-label="预览主题">
+          {THEMES.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <Ionicons name="chevron-down" size={15}/>
+      </label>
+      <span>{themeMotion[theme].name}</span>
+    </div>
     <div className="months" role="group" aria-label="体验月份">
       <span>2026 年</span>
       {months.map(({label},i)=><button key={label} aria-pressed={month===i} onClick={()=>chooseMonth(i)}>{label}</button>)}
@@ -63,13 +106,19 @@ function BudgetDemo({motion,hidden}) {
       <BudgetSummary spent={spent} available={available} dailyAllowance={dailyAllowance} hidden={hidden} motion={motion}/>
     </div>
     <div className="budget-card">
-      <h2>分类预算</h2>
+      <div className="category-heading">
+        <h2>分类预算</h2>
+        {!hidden&&<button onClick={replay} disabled={!motion} title={themeMotion[theme].description}>
+          <Ionicons name={motion?'refresh-outline':'pause-outline'} size={17}/>
+          {motion?'重播动效':'动效已关闭'}
+        </button>}
+      </div>
       <BudgetLights items={items} hidden={hidden} motion={motion}/>
     </div>
     {!hidden&&<div className="simulate">
-      <button onClick={()=>adjust(1)}>
-        <Ionicons name="add" size={20}/>模拟记一笔 · {categories[next].title} {formatMoney(examples[next],{symbol:true})}
-      </button>
+      <SimulateButton theme={theme} ink={ink} motion={motion} motionReplay={motionReplay} onAdd={()=>adjust(1)}>
+        模拟记一笔 · {categories[next].title} {formatMoney(examples[next],{symbol:true})}
+      </SimulateButton>
       <button aria-label="撤销上笔模拟支出" disabled={!count} onClick={()=>adjust(-1)}>撤销</button>
     </div>}
     <small>合成账单截至每月 18 日，模拟支出仅在本页有效。</small>
@@ -88,6 +137,8 @@ function Preview() {
   const [motion,animate]=useState(true);
   const [limited,reduce]=useState(reduced.matches);
   const [hidden,hide]=useState(false);
+  const [visible,setVisible]=useState(!document.hidden);
+  const [motionReplay,play]=useState(0);
   const [help,toggle]=useState(false);
   const [saved,save]=useState([]);
   const [round,restart]=useState(0);
@@ -98,25 +149,42 @@ function Preview() {
   const i=worldIndex(theme);
   const world=WORLDS[i];
   const themed=world.id===theme;
-  const look={themeId:theme,pet:pet==='auto'?world.id:pet,accent,motion:!limited&&motion&&!hidden&&!help};
+  const look={themeId:theme,pet:pet==='auto'?world.id:pet,accent,motion:visible&&!limited&&motion&&!hidden&&!help};
   const p=colorsFor(look,resolveDark(theme,dark?'dark':'light',dark));
+  const replay=()=>play(n=>n+1);
+  function selectTheme(id) {
+    if(id===theme&&budget&&look.motion)replay();
+    choose(id);
+    toggle(false);
+  }
   useEffect(()=>{
     const update=()=>reduce(reduced.matches);
+    const visibility=()=>setVisible(!document.hidden);
     reduced.addEventListener?.('change',update);
-    return ()=>reduced.removeEventListener?.('change',update);
+    document.addEventListener('visibilitychange',visibility);
+    return ()=>{
+      reduced.removeEventListener?.('change',update);
+      document.removeEventListener('visibilitychange',visibility);
+    };
   },[]);
   const options=<>
     <div className="worlds">
-      {WORLDS.map((w,j)=><button key={w.id} aria-pressed={theme===w.id} onClick={()=>choose(w.id)}>
+      {WORLDS.map((w,j)=><button key={w.id} aria-pressed={theme===w.id} onClick={()=>selectTheme(w.id)}>
         <img src={uri(pet==='off'?illustration(j,'book'):petImage(j))} width="42" height="42" alt=""/>
         <span>{w.name}</span>
       </button>)}
     </div>
+    <div className="classics" role="group" aria-label="经典主题">
+      {classic.map(t=><button key={t.id} aria-pressed={theme===t.id} onClick={()=>selectTheme(t.id)}>
+        <span className="swatch" style={{background:'linear-gradient(135deg,'+t.swatch[0]+' 50%,'+t.swatch[1]+' 50%)'}}/>
+        {t.name}
+      </button>)}
+    </div>
+    <div aria-live="polite" className="motion-note">
+      <strong>{themeMotion[theme].name}</strong>
+      <span>{themeMotion[theme].description}</span>
+    </div>
     <div className="settings">
-      <label>经典主题<select value={themed?'':theme} onChange={e=>choose(e.target.value)}>
-        <option disabled value="">选择经典主题</option>
-        {classic.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
-      </select></label>
       {!themed&&theme!=='night'&&<label>深色外观<input type="checkbox" checked={dark} onChange={e=>night(e.target.checked)}/></label>}
       <label>伙伴<select value={pet} onChange={e=>setPet(e.target.value)}>
         <option value="auto">跟随主题</option>{WORLDS.map(w=><option key={w.id} value={w.id}>{w.pet}</option>)}<option value="off">关闭</option>
@@ -134,7 +202,7 @@ function Preview() {
   return <main style={{'--bg':p.bg,'--fg':p.text,'--sub':p.textSecondary,'--line':p.border,'--card':p.card,
     '--primary':p.primary,'--pressed':p.primarySoft,'--ink':p.onPrimary,'--r':(themed?world.radius:14)+'px'}}>
     <aside inert={overlay}>
-      <div className="brand"><img src={uri(illustration(i,'book'))} width="34" height="34" alt=""/>台账 · 另一天<span>2.4.0</span></div>
+      <div className="brand"><img src={uri(illustration(i,'book'))} width="34" height="34" alt=""/>台账 · 另一天<span>2.5.0</span></div>
       <h1>主题与宠物</h1>
       {options}
       {!hidden&&<p className="guide">{guide[2]}<br/>{guide[3]}</p>}
@@ -153,9 +221,10 @@ function Preview() {
             </div>
             <button aria-label="主题与宠物" onClick={()=>toggle(true)}><Ionicons name="color-palette-outline"/></button>
           </nav>
-          <Palette.Provider value={{...look,palette:p,hideAmount:hidden}}>
+          <Palette.Provider value={{...look,palette:p,hideAmount:hidden,motionReplay}}>
             <Activity mode={budget?'visible':'hidden'}>
-              <BudgetDemo key={round} motion={look.motion} hidden={hidden}/>
+              <BudgetDemo key={round} motion={look.motion} hidden={hidden} theme={theme} ink={p.onPrimary}
+                onTheme={selectTheme} motionReplay={motionReplay} replay={replay}/>
             </Activity>
             <Activity mode={budget?'hidden':'visible'}>
               <DayDesk key={round} rows={rows} demo motion={look.motion} symbol="¥" source="合成示例"

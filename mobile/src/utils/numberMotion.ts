@@ -1,6 +1,6 @@
 /** Match decimal places, not character indices. Grouping and currency never roll. */
 export function changedPlaces(previous: string, next: string): boolean[] {
-  const numeric = /^[¥￥+\-\s]*[\d,]+(?:\.\d*)?$/;
+  const numeric = /^[¥￥$€£+\-\s]*[\d,]+(?:\.\d*)?$/;
   if (!numeric.test(previous) || !numeric.test(next)) return [];
   const clean = (v: string) => v.replace(/[^\d.]/g, '').split('.');
   const [oldUnits, oldFraction = ''] = clean(previous);
